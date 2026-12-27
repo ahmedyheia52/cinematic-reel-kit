@@ -1,25 +1,25 @@
 ---
 name: cinematic-reel-kit
-description: Turns any talking video (phone clip, podcast, lecture, old TV recording) into a cinematic 9:16 reel in Arabic or English, with word-synced kinetic typography, 3D metaphor scenes, cleaned footage, background-music removal, the user's logo, and optionally the edit shown playing on a laptop. Self-contained. Use for "اعمل الفيديو ده ريل سينمائي", "حوّل الفيديو لموشن جرافيك", "منتج الفيديو باحتراف", "شيل الموسيقى وركب نص متحرك", "make this a cinematic reel", or a talking clip sent with a request for a designed, premium edit. Not for simple silence cutting with plain captions.
+description: Turns any talking video (phone clip, podcast, lecture, old TV recording) into a cinematic 9:16 reel in Arabic or English, with word-synced kinetic typography, 3D metaphor scenes, cleaned footage, background-music removal, the user's logo, and a second version with the edit playing on a laptop screen. Self-contained. Use for "اعمل الفيديو ده ريل سينمائي", "حوّل الفيديو لموشن جرافيك", "منتج الفيديو باحتراف", "شيل الموسيقى وركب نص متحرك", "make this a cinematic reel", or a talking clip sent with a request for a designed, premium edit. Not for simple silence cutting with plain captions.
 ---
 
 # Cinematic reel kit
 
-One clip in, one or two finished MP4s out: the full-screen reel, and (if wanted) the edit playing on a laptop. Everything is drawn from `project.json`; you write scenes, the engine handles timing, layout, 3D, transitions and motion blur.
+One clip in, **two finished MP4s out, always**: the full-screen reel, and the same edit playing on a laptop screen beside the original clip. Everything is drawn from `project.json`; you write scenes, the engine handles timing, layout, 3D, transitions and motion blur.
 
 Reply in the user's language. Work through the steps in order. Two rules come from real failures: **look at the images each step tells you to look at**, and **never render the full film before `check` is clean**.
 
-## Ask first: brand and versions
+## Ask about the brand first
 Before designing, ask **once**, in the user's language, in one message or one question card. Skip whatever they already answered or attached. If the chat, their saved preferences or an attached `brand-kit.zip` already gives it, confirm in one line instead of asking.
 
 1. **Visual identity**: "عندك هوية بصرية نمشي عليها؟" Options: I have a logo and will upload it / I have brand colours (send the codes) / I have a brand-kit file from last time / No, choose for me.
 2. **Logo use** (only if there is a logo): small in the corner and on an end card (recommended) / corner only / end card only. A transparent PNG or an SVG is best; a photo or JPG works.
-3. **Versions**: "عايز الريل بس، ولا كمان نسخة على شاشة لابتوب؟" Options: Reel only / Reel + the edit playing on a laptop (ready-made scene) / Reel + on my own laptop, I will upload a photo. Say that the laptop version roughly doubles the rendering time.
+3. **Their laptop** (optional): a photo of their own laptop, if they want the second version shown on it. Without a photo the built-in laptop is used: do not wait for one.
 4. **Sound**: voice only (recommended) / soft effects / effects and light music. Do not offer music for religious or solemn clips.
 
 In the same message, invite them to add a name or handle and a closing line for the end card, for example `@name` and "تابعني للمزيد" (optional).
 
-If they say they will upload a logo, wait for the file: tell them to attach it in the chat. Do steps 0 to 2 meanwhile. If they do not answer or say "choose", take a palette from `references/scenes.md` that suits the topic, use no logo, make the reel only, and say so, adding that a laptop version is available. Never invent a logo, never take one from the internet, and never use a logo seen inside the clip as the user's own.
+If they say they will upload a logo, wait for the file: tell them to attach it in the chat. Do steps 0 to 2 meanwhile. If they do not answer or say "choose", take a palette from `references/scenes.md` that suits the topic, use no logo, and say so. Never invent a logo, never take one from the internet, and never use a logo seen inside the clip as the user's own.
 
 ## 0. Setup (once per workspace)
 Copy the skill folder somewhere writable if it is read-only, then run `python3 scripts/setup.py`. The 3D library, fonts, cut-out model, voice model and laptop scene are inside the skill. Setup only adds missing Python packages from PyPI and one speech model from the npm registry (250 MB, checksum verified). It never uses GitHub.
@@ -71,12 +71,12 @@ Read `references/scenes.md` (format, text roles, prop list, how to choose a meta
 4. `python3 render.py PROJECT final OUT.mp4`. Run it alone: two renders or a render plus speech models at once can run out of memory. Budget about 0.5 s per frame on two cores (a 40 s reel takes about 9 minutes), and run it in the background if commands have a time limit.
 5. `python3 render.py PROJECT cover COVER.jpg` and look at it: open eyes, no hand over the face, three to five words.
 
-## 6. On the laptop (when the user chose it)
-Always a second file: the full-screen reel is delivered too. Send the reel as soon as it is ready, then make this one. For their own laptop, ask for a photo taken from slightly above with the whole screen and keyboard visible and nothing private in view.
-Fill `device` in `project.json`, then `python3 device.py PROJECT still 3 20`, look, then `final`. The default is a neutral laptop scene. To use a photo of the user's own computer see `references/device.md`. Before using any photo, look for private things on screens and papers (keys, emails, names), cover them, and warn the user.
+## 6. The laptop version (always)
+Make it for every clip without asking, unless the user says they want the reel only. Send the finished reel and cover first, so they have something to watch, then make this one; it takes about half as long as the reel. For their own laptop, ask for a photo taken from slightly above with the whole screen and keyboard visible and nothing private in view.
+Fill `device` in `project.json` (what the user asked, the clip's name, and short `chat` lines tied to scenes, see `references/device.md`; an empty chat leaves a third of the screen blank), then `python3 device.py PROJECT still 3 20`, look, then `final`. The default is a neutral laptop scene. To use a photo of the user's own computer see `references/device.md`. Before using any photo, look for private things on screens and papers (keys, emails, names), cover them, and warn the user.
 
 ## Deliver
-Send the reel, the cover image, the laptop version if made, and, the first time a brand was set, `python3 brand.py PROJECT --export brand-kit.zip` with one line: attach this next time and you will not be asked again. Tell the user briefly: words to confirm, where the clip ends if it stops mid-sentence, that you cannot hear the audio yourself so they should listen once, and whose footage it is.
+Send the reel, the cover image, the laptop version, and, the first time a brand was set, `python3 brand.py PROJECT --export brand-kit.zip` with one line: attach this next time and you will not be asked again. Tell the user briefly: words to confirm, where the clip ends if it stops mid-sentence, that you cannot hear the audio yourself so they should listen once, and whose footage it is.
 - Someone else's clip: keep the channel's logo visible where possible and put `Source: ...` in `source`.
 - Do not name a person from their face. Use a name only if the user or the clip gives it.
 - The chat in the laptop scene is a designed summary of the edit, not a screen recording. Keep it true to what was done.

@@ -2,15 +2,15 @@ const W=1860,H=1200,g=document.getElementById('c').getContext('2d',{willReadFreq
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),out=x=>1-Math.pow(1-cl(x),3);
 const WV=await(await fetch('/wave.json')).json(),F=AU.fps,N=AU.total,T=N/F;
 await Promise.all([400,600,700,900].flatMap(w=>[document.fonts.load(w+' 30px Cairo','ملف'),document.fonts.load(w+' 30px Cairo','Ab')]));
-const mapT=z=>{for(const[a,b,o]of AU.segs)if(z*F<b)return(o+Math.max(0,z*F-a))/F;return AU.speech/F},SS=J.scenes,K=SS.length,S=[...SS.map((q,i)=>i?mapT(q.at):0),T],SY=q=>q.footage=='full'||q.footage=='cutout'?(q.footage=='full'?60:560):q.footage=='card'?540:380;
+const mapT=z=>{for(const[a,b,o]of AU.segs)if(z*F<b)return(o+Math.max(0,z*F-a))/F;return AU.speech/F},SS=J.scenes,K=SS.length,S=[...SS.map((q,i)=>i?mapT(q.at):0),T],SY=q=>!q?380:q.footage=='full'||q.footage=='cutout'?(q.footage=='full'?60:560):q.footage=='card'?540:380;
 if(J.outro)S.splice(K,1,(AU.speech+Math.round((AU.tail||0)*F))/F,T);const KN=S.length-1;
 const EN=DV.lang?DV.lang=='en':!/[\u0600-\u06FF]/.test(JSON.stringify(SS)),LT=EN?{e:'Edit',a:'Edit this video',d:'Scene ready',w:'Building scene…',r:'Reply…',o:'Original'}:{e:'المونتاج',a:'منتج الفيديو ده',d:'المشهد اتركّب',w:'بركّب المشهد…',r:'اكتب ردك…',o:'الأصل'};
 const im=async u=>createImageBitmap(await(await fetch(u)).blob());
-const TH=await Promise.all([...Array(K)].map((_,i)=>im(`/u/r/${Math.min(N-1,Math.round((S[i]+(S[i+1]-S[i])*.75)*F))}.jpg`)));
+const TH=await Promise.all([...Array(KN)].map((_,i)=>im(`/u/r/${Math.min(N-1,Math.round((S[i]+(S[i+1]-S[i])*.75)*F))}.jpg`)));
 const RR=(x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
 const tx=(s,x,y,z,k,c,a='right',d)=>{d=d||(/[\u0600-\u06FF]/.test(s)?'rtl':'ltr');g.direction=d;g.textAlign=a;g.font=`${k} ${z}px Cairo`;g.fillStyle=c;g.fillText(s,x,y)};
 const clip=(i,x,y,w,h,r,sx,sy,sw,sh)=>{g.save();g.beginPath();g.roundRect(x,y,w,h,r);g.clip();g.drawImage(i,sx,sy,sw,sh,x,y,w,h);g.restore()};
-const M=(DV.chat||[]).map(c=>[c.at??(S[(c.scene||1)-1]+(c.delay??.2)),c.lines,(c.scene||1)-1,c.note]);
+const M=(DV.chat||[]).map(c=>{const i=Math.min(KN,Math.max(1,c.scene||1))-1;return[c.at??(S[i]+(c.delay??.2)),[].concat(c.lines||c.text||''),i,c.note]});
 window.frame=async n=>{n=Math.min(n,N-1);const t=n/F;const[R,O]=await Promise.all([im(`/u/r/${n}.jpg`),im(`/u/s/${n}.jpg`)]);const cur=S.findLastIndex(s=>t>=s);
  g.fillStyle='#0e0c0b';g.fillRect(0,0,W,H);
  tx(LT.e,1830,40,26,700,'#cfc6ba');tx('Claude',30,40,26,700,'#cfc6ba','left','ltr');

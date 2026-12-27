@@ -5,7 +5,7 @@
 {"file":"clip.mov","ask":"what the user asked, in their words","model":"","originalLabel":"CBC","originalFocus":0.5,
  "chat":[{"scene":1,"lines":["الكلام كامل من غير قص"]},{"scene":3,"lines":["«أعطاك»: هدية بتتفتح"]},{"scene":12,"lines":["خلص"],"note":"40 ثانية"}]}
 ```
-`scene` starts at 1. One or two short lines each, 6 to 9 entries across the film. Say only what was really done.
+`scene` starts at 1; the end card counts as the last one. One or two short lines each, 6 to 9 entries across the film. Say only what was really done.
 
 ## A photo of the user's own computer
 1. Open the photo and zoom into the screen corners. Write `spec.json` in photo pixels: `screen` [top-left, top-right, bottom-right, bottom-left], extended to where the edges would meet if the corners are round. A corner may lie outside the photo.

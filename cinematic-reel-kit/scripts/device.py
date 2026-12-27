@@ -48,6 +48,7 @@ def main():
             sel="+".join(f"between(n,{a},{b-1})" for a,b,_ in A["segs"]);sh(["ffmpeg","-v","error","-y","-i",f"{p}/{j['src']}","-vf",f"fps={A['fpsFrac']},select='{sel}',scale=-2:746",*passthrough(),"-q:v","3","-start_number","0",f"{p}/u/s/%d.jpg"]);import glob;n=len(glob.glob(f"{p}/u/s/*.jpg"))
             for k in range(n,N): shutil.copy(f"{p}/u/s/{n-1}.jpg",f"{p}/u/s/{k}.jpg")
             open(S,"w").write(str(os.path.getmtime(f"{p}/reel.mp4")))
+    if c in("still","final") and not (j.get("device") or {}).get("chat"): print("!! device.chat is empty: a third of the laptop screen will be blank. Fill it, see references/device.md")
     if c=="final":
         h=N//2;P=[subprocess.Popen([sys.executable,__file__,p,"_part",str(a),str(b),f"{p}/m{k}.mp4","--plate",d]) for k,(a,b) in enumerate(((0,h),(h,N)))];assert all(x.wait()==0 for x in P);open(f"{p}/m.txt","w").write("file m0.mp4\nfile m1.mp4\n");sh(["ffmpeg","-v","error","-y","-f","concat","-i",f"{p}/m.txt","-i",f"{p}/mix.wav","-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",v[2]]);print("DONE",v[2],"frames",out(["ffprobe","-v","error","-count_packets","-select_streams","v","-show_entries","stream=nb_read_packets","-of","csv=p=0",v[2]]),"expected",N);return
     from playwright.sync_api import sync_playwright
