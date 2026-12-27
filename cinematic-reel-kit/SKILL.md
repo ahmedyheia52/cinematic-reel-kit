@@ -9,15 +9,17 @@ One clip in, one or two finished MP4s out: the full-screen reel, and (if wanted)
 
 Reply in the user's language. Work through the steps in order. Two rules come from real failures: **look at the images each step tells you to look at**, and **never render the full film before `check` is clean**.
 
-## Ask about the brand first
+## Ask first: brand and versions
 Before designing, ask **once**, in the user's language, in one message or one question card. Skip whatever they already answered or attached. If the chat, their saved preferences or an attached `brand-kit.zip` already gives it, confirm in one line instead of asking.
 
 1. **Visual identity**: "عندك هوية بصرية نمشي عليها؟" Options: I have a logo and will upload it / I have brand colours (send the codes) / I have a brand-kit file from last time / No, choose for me.
 2. **Logo use** (only if there is a logo): small in the corner and on an end card (recommended) / corner only / end card only. A transparent PNG or an SVG is best; a photo or JPG works.
-3. **Name or handle and closing line** (optional): for example `@name` and "تابعني للمزيد".
+3. **Versions**: "عايز الريل بس، ولا كمان نسخة على شاشة لابتوب؟" Options: Reel only / Reel + the edit playing on a laptop (ready-made scene) / Reel + on my own laptop, I will upload a photo. Say that the laptop version roughly doubles the rendering time.
 4. **Sound**: voice only (recommended) / soft effects / effects and light music. Do not offer music for religious or solemn clips.
 
-If they say they will upload a logo, wait for the file: tell them to attach it in the chat. Do steps 0 to 2 meanwhile. If they do not answer or say "choose", take a palette from `references/scenes.md` that suits the topic, use no logo, and say so. Never invent a logo, never take one from the internet, and never use a logo seen inside the clip as the user's own.
+In the same message, invite them to add a name or handle and a closing line for the end card, for example `@name` and "تابعني للمزيد" (optional).
+
+If they say they will upload a logo, wait for the file: tell them to attach it in the chat. Do steps 0 to 2 meanwhile. If they do not answer or say "choose", take a palette from `references/scenes.md` that suits the topic, use no logo, make the reel only, and say so, adding that a laptop version is available. Never invent a logo, never take one from the internet, and never use a logo seen inside the clip as the user's own.
 
 ## 0. Setup (once per workspace)
 Copy the skill folder somewhere writable if it is read-only, then run `python3 scripts/setup.py`. The 3D library, fonts, cut-out model, voice model and laptop scene are inside the skill. Setup only adds missing Python packages from PyPI and one speech model from the npm registry (250 MB, checksum verified). It never uses GitHub.
@@ -69,7 +71,8 @@ Read `references/scenes.md` (format, text roles, prop list, how to choose a meta
 4. `python3 render.py PROJECT final OUT.mp4`. Run it alone: two renders or a render plus speech models at once can run out of memory. Budget about 0.5 s per frame on two cores (a 40 s reel takes about 9 minutes), and run it in the background if commands have a time limit.
 5. `python3 render.py PROJECT cover COVER.jpg` and look at it: open eyes, no hand over the face, three to five words.
 
-## 6. On the laptop (optional)
+## 6. On the laptop (when the user chose it)
+Always a second file: the full-screen reel is delivered too. Send the reel as soon as it is ready, then make this one. For their own laptop, ask for a photo taken from slightly above with the whole screen and keyboard visible and nothing private in view.
 Fill `device` in `project.json`, then `python3 device.py PROJECT still 3 20`, look, then `final`. The default is a neutral laptop scene. To use a photo of the user's own computer see `references/device.md`. Before using any photo, look for private things on screens and papers (keys, emails, names), cover them, and warn the user.
 
 ## Deliver

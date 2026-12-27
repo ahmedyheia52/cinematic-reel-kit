@@ -19,6 +19,8 @@ Built by **Sharief Abdelmonem · AI Integration Coach** (#ai_with_sharief).
 
 هتسألك عن الهوية البصرية واللوجو قبل ما تبدأ، ولو معندكش هتختار لك
 
+وهتسألك كمان: عايز الريل بس، ولا معاه نسخة تانية والمونتاج شغال على شاشة لابتوب؟ وتقدر ترفع صورة اللابتوب بتاعك
+
 **راجع الكلام المكتوب قبل النشر**، خصوصًا في العامية والأسماء والآيات
 
 ## Install
@@ -32,18 +34,18 @@ Claude Code: copy the `cinematic-reel-kit` folder to `~/.claude/skills/`.
 
 ## What it does
 
-- Asks about your brand first: logo, colours, handle, sound. It can save a `brand-kit.zip` so you are not asked again
+- Asks about your brand first: logo, colours, handle, sound, and which versions you want. It can save a `brand-kit.zip` so you are not asked again
 - Builds a readable palette from your logo and prepares it for light, dark and coloured pages
 - Aligns every word to the voice, in Arabic, English or both on one line
 - 25 animated 3D objects that show the idea behind a sentence
 - Removes background music, old captions and scan lines
 - Keeps text clear of the caption and buttons that apps draw over a reel
-- Delivers the reel, a cover image, an end card, and optionally the edit playing on a laptop
+- Delivers the reel, a cover image, an end card, and, if you choose it, a second version with the edit playing on a laptop (a ready-made scene or a photo of your own)
 
 ## Good to know
 
 - The first run needs internet: Python packages from PyPI and a speech model of about 250 MB from npm. No API key and no GitHub download
-- A 40-second reel takes about 9 minutes to render on two CPU cores
+- A 40-second reel takes about 9 minutes to render on two CPU cores; the laptop version roughly doubles that
 - The speech model misspells dialect words. Review the text before you publish
 - Weak or old footage is shown in a card, never enlarged or repaired with AI
 - Get permission before you publish other people's clips, and credit the source
