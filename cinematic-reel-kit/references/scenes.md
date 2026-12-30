@@ -3,6 +3,8 @@
 ```json
 {
  "palette": {"accent":"#A8431F","light":"#FF9A57","color":"#A03E1C","dark":"#0B0807","cream":"#F3EDDF","ink":"#0B0A08"},
+ "quality3d": "cinematic",      // cinematic, draft or classic
+ "calm": true,                  // gentle camera and transition for solemn stories
  "keyFont": "ruqaa",            // "ruqaa" = calligraphic, for wisdom, religion, stories. "cairo" = bold modern, for tutorials and business
  "source": "Source: CBC", "logoCorner": "left", "logoH": 124,
  "full": {"scale":1.12,"y":-330},   // moves the footage in every "full" scene; can also sit inside one scene
@@ -18,7 +20,7 @@
 ```
 (The file itself must be plain JSON, no comments. Leave the `auto` block alone; scripts write it.)
 
-- **All times are seconds in the source clip**, even after cuts. `word@time` is when it is spoken. A word without a time appears with the one before it. Use `_` for a space inside one word group.
+- **All times are seconds in the source clip**, even after cuts. `word@time` is when it is spoken. A word without a time appears with the one before it (at scene start for the first word). Use `_` for a space inside one word group.
 - `at`: scene start, about 0.1 s before its first word. `bg`: `cream`, `dark`, `color`. `tr` (how this scene enters): `u` up, `l` side, `z` zoom.
 - `footage`: `full` (always `bg: dark`), `card`, `cutout` (options `scale`, `headTop`). A scene has footage or a prop, not both.
 - Line options: `role`, `slot` (`top` default, `bottom`), `s` size, `strike` time (line through it), `out` time (disappears), `group` 0/1 (two sets of lines sharing the space one after the other: give the first set `out`).
@@ -33,6 +35,8 @@
 ## Layout is automatic
 Lines are stacked by their real ink height, so they cannot touch each other, and the prop is scaled into the space left. `check` prints warnings:
 `text shrunk` or `only N px left` = shorten or split the scene. `timed outside this scene` = wrong `at` or word time.
+
+V2 frames symbolic props within the free space using bounds sampled across their motion. For intentional custom framing set `autoFrame: false` on the project or `opts: {"fit": false}` on a prop. `opts.scale` scales the fitted prop, `opts.offsetX` and `opts.offsetY` shift it in canvas pixels. Check the beginning, middle and end with `render.py PROJECT check --motion`. Quality: `cinematic` (default, filmic lighting and shadows), `draft` (similar materials, no shadow maps), `classic` (legacy lighting and fit but V2 geometry).
 
 Words stay out of the bottom of the frame, where phone apps put the caption and buttons. `"safe": false` uses the full height (for clips that will not go to Reels, TikTok or Shorts).
 In `full` scenes the text sits from y 1050 down (1130 with `safe` off). The chin must end above about y 1000: set `full.y` negative until it does. `full.x` and `scale` move a speaker who sits at the edge back to the middle.
@@ -65,6 +69,74 @@ In `full` scenes the text sits from y 1050 down (1130 with `safe` off). The chin
 | wifi | internet. No cues = working | 0 dies, 1 slash |
 | browser | website, app. `opts {url,title,sub,button}` | 0 click |
 | orbit | animation, creativity, many elements | |
+
+
+## 50 symbolic story props
+
+For these props, omit cues to let the action automatically fit the shot; use explicit
+`cues` in **absolute source seconds** when an action must land on a spoken word.
+The numbers below denote cue indexes, not timestamps. Optional `opts.speed` overrides
+the automatic playback rate (1 = authored pace). Suggested local timings are exported
+as `STORY_CUES` in `engine/props.js`; do not copy local offsets directly into the source timeline.
+For a calm visual style use `"calm": true`.
+
+| Prop | Meaning | Optional cues |
+|---|---|---|
+| quran_open | reflection, sacred book on stand (blank pages; symbolic) | 0 open, 1 turn |
+| prayer_beads | remembrance, dhikr | 0 movement |
+| mosque_arch | peaceful sanctuary, guidance | 0 light |
+| crescent | moon, time, Ramadan | 0 reveal |
+| guidance_compass | guidance, finding direction | 0 align |
+| prayer_rug | prayer | 0 unroll |
+| prayer_hands | supplication | 0 open |
+| seed_grow | patience, gradual growth | 0 grow |
+| tree_storm | resilience, hardship passes | 0 storm subsides |
+| rock_obstacle | overcoming a barrier | 0 move aside |
+| tunnel_light | relief after hardship | 0 approach light |
+| candle_hope | hope, guidance | 0 ignite |
+| rain_drought | renewal after drought | 0 rain, 1 renewal |
+| butterfly_emerge | transformation | 0 open, 1 emerge |
+| sunrise_hope | a new dawn | 0 rise |
+| two_paths | choices | 0 choose |
+| footsteps_return | return, repentance | 0 turn back |
+| clean_mirror | purification | 0 clear |
+| new_page | a new beginning | 0 turn, 1 settle |
+| leaf_regrow | healing, renewal | 0 growth, 1 leaves |
+| clear_water | clarity, peace | 0 clear |
+| wheat_growth | work and harvest | 0 grow |
+| bird_provision | trust and provision | 0 flight, 1 provision |
+| well_water | water, provision | 0 lower, 1 raise |
+| sailing_boat | journey, perseverance | 0 journey |
+| stream_flow | flow of goodness | 0 flow |
+| palm_dates | fruit of effort | 0 reveal |
+| leaf_fall | transience | 0 fall |
+| candle_life | passing of life | 0 burn, 1 fade |
+| sundial | time | 0 shadow movement |
+| sand_time | time slipping away | 0 pour |
+| dandelion | letting go | 0 disperse |
+| vanishing_footprints | passing traces | 0 wash away |
+| heart_heal | healing a broken heart | 0 join |
+| heart_clean | purification of the heart | 0 cleanse |
+| helping_hands | kindness, support | 0 reach, 1 lift |
+| feather_balance | justice, weighing deeds | 0 weigh |
+| untangle_rope | a difficult problem resolved | 0 untangle |
+| ark_storm | rescue through a storm, symbolic ark | 0 storm subsides |
+| ancient_well | well, ancient story | 0 lower bucket |
+| torn_shirt | torn garment, story metaphor | 0 tear |
+| grain_storage | harvest, preparation | 0 harvest, 1 storage |
+| parting_sea | deliverance, opening a path | 0 open |
+| river_basket | trust, journey along river | 0 float |
+| ancient_cave | refuge, light | 0 illuminate |
+| ancient_city | ancient setting, lessons | 0 light changes |
+| oil_lamp | hope, guidance | 0 ignite |
+| mountain_path | gradual progress | 0 climb |
+| olive_branch | peace and renewal | 0 growth |
+| bridge_crossing | overcoming difficulty | 0 build, 1 cross |
+
+These are original symbolic illustrations rather than specific historical reconstructions.
+Select them based on the spoken idea. For explicit religious stories, keep the imagery
+respectful and avoid fabricated quotations or figures of prophets.
+
 
 Pick the picture behind the sentence, not a literal drawing of a word. If two props fit, take the one that changes at the key word. If nothing fits, write a new one.
 

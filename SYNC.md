@@ -1,35 +1,33 @@
 # Keeping this copy in sync
 
-This repo is Ahmed's own copy of the Cinematic Reel Kit by Sharief Abdelmonem.
-Videos are built from this repo, not from a separate copy of the original.
+This is Ahmed's customized copy of the Cinematic Reel Kit by Sharief Abdelmonem.
 
-- This repo: https://github.com/ahmedyheia52/cinematic-reel-kit
-- The original kit (upstream): https://github.com/shariefabdelmonem/cinematic-reel-kit
+- Ahmed's repository: https://github.com/ahmedyheia52/cinematic-reel-kit
+- Upstream project: https://github.com/shariefabdelmonem/cinematic-reel-kit
 
-The local clone is at `/workspace/cinematic-reel-kit`. Its `origin` is the original kit, so a
-`git fetch origin` there picks up new commits from Sharief. Pushing goes to this repo by URL.
+This V2 archive includes all 25 original prop names and all 50 symbolic story props.
+It was modified and tested locally, not pushed to GitHub. No credentials are included.
 
-## Before every video: pull the newest kit
+## Updating the Git repository
 
+Use a separate branch and keep a backup of your current work. Copy the contents of
+the extracted V2 repository into your local clone (not into its `.git` directory).
+Review the diff, run the preview test in README.md, and commit the changes.
+
+```bash
+git switch -c symbolic-v2
+# Copy the updated repository contents here, then:
+git status
+git diff
+git add README.md SYNC.md CHANGELOG-V2.md cinematic-reel-kit assets
+git commit -m "Improve symbolic 3D scenes and render workflow"
 ```
-cd /workspace/cinematic-reel-kit
-git fetch origin
-git merge origin/main
-git push git@github.com:ahmedyheia52/cinematic-reel-kit.git main
-```
 
-`git merge` keeps this repo's own commits (like this file) on top of the upstream ones.
-If upstream rewrites history, use `git rebase origin/main` instead.
-
-The push uses an SSH deploy key on this machine (`~/.ssh/id_ed25519_kit`) that has write
-access to this repo only. Nothing else on the GitHub account is reachable with it.
-
-## What is not here
-
-The story pack Ahmed sent on Dec 30 (props.js and core3d.js with SYMBOLIC_PROPS, 50 extra
-props in 8 groups) is **not** merged into this repo. It waits for his approval.
+For future upstream updates, fetch the appropriate remote, merge on a separate
+branch, resolve any conflicts in engine and scripts, and rerun the previews before
+merging or pushing. Do not automatically overwrite V2 files with upstream ones.
 
 ## بالعربي
 
-ده ريبو أحمد الخاص بنسخة الكيت. قبل أي فيديو: `git fetch origin` ثم `git merge origin/main`
-ثم `git push` لريبو أحمد. حزمة الـ50 مجسم الجديدة لسه مش مدموجة هنا.
+حزمة المجسمات الرمزية الـ50 مدمجة بالفعل مع الـ25 القديمة في النسخة دي.
+النسخة محلية ولم تُرفع إلى GitHub. اعمل فرع جديد وراجع الاختلافات قبل الدمج.

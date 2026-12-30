@@ -1,35 +1,113 @@
-"""STEP 5. python3 render.py PROJECT_DIR cover OUT.jpg       the cover image (needs "cover" in project.json)
-           python3 render.py PROJECT_DIR check            layout warnings + check.jpg (the fullest moment of every scene). Always do this first and look at it.
-           python3 render.py PROJECT_DIR still 3.2 7.5     frames at these output seconds -> still.jpg
-           python3 render.py PROJECT_DIR final OUT.mp4      full render with mix.wav (about 0.5 s per frame, two workers)"""
-import sys,os,subprocess,base64
+"""STEP 5. python3 render.py PROJECT_DIR cover OUT.jpg
+           python3 render.py PROJECT_DIR check [--motion]
+           python3 render.py PROJECT_DIR still 3.2 7.5
+           python3 render.py PROJECT_DIR final OUT.mp4 [--workers 1|2] [--allow-warnings]
+
+The final render preflights project timings before starting workers, encodes each
+part once, and muxes the validated voice mix without a second lossy video encode.
+"""
+import sys,os,subprocess,base64,tempfile,math
+from pathlib import Path
 from common import *
-p,c=sys.argv[1:3];p=os.path.abspath(p);j=load(p);A=j["auto"];F=A["fps"]
-def pages(a,b,o):
-    from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright
+
+def die(msg):raise SystemExit(msg)
+
+def pages(p,A,a,b,dest):
     with sync_playwright() as pw:
-        br,g=page(pw,serve(p)+"/kit/film.html");e=subprocess.Popen(["ffmpeg","-v","error","-y","-f","mjpeg","-framerate",A["fpsFrac"],"-i","-","-vf","scale=out_color_matrix=bt709:out_range=tv,format=yuv420p","-c:v","libx264","-crf","15","-preset","veryfast","-g","30","-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",o],stdin=subprocess.PIPE)
-        for n in range(a,b):
-            e.stdin.write(grab(g,n))
-            if n%120==0: print("frame",n,flush=True)
-        e.stdin.close();assert e.wait()==0
-if c=="_part": pages(int(sys.argv[3]),int(sys.argv[4]),sys.argv[5])
-elif c=="cover":
-    from playwright.sync_api import sync_playwright
-    assert j.get("cover"),'add "cover" to project.json first, see references/scenes.md'
-    with sync_playwright() as pw: br,g=page(pw,serve(p)+"/kit/film.html");z=g.evaluate("cover()");open(sys.argv[3],"wb").write(base64.b64decode(z["u"].split(",")[1]));print("LOOK AT",sys.argv[3],*z["warn"])
-elif c=="final":
-    N=A["total"];h=N//2;P=[subprocess.Popen([sys.executable,__file__,p,"_part",str(a),str(b),f"{p}/r{k}.mp4"]) for k,(a,b) in enumerate(((0,h),(h,N)))]
-    assert all(x.wait()==0 for x in P);open(f"{p}/r.txt","w").write("file r0.mp4\nfile r1.mp4\n");sh(["ffmpeg","-v","error","-y","-f","concat","-i",f"{p}/r.txt","-i",f"{p}/mix.wav","-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",f"{p}/reel.mp4"])
-    sh(["ffmpeg","-v","error","-y","-i",f"{p}/reel.mp4","-c:v","libx264","-crf","19","-preset","veryfast","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",sys.argv[3]]);print("DONE",sys.argv[3],out(["ffprobe","-v","error","-count_packets","-select_streams","v","-show_entries","stream=nb_read_packets:format=duration,size","-of","csv",sys.argv[3]]),"expected frames",N)
-else:
-    from playwright.sync_api import sync_playwright
+        br,g=page(pw,serve(p)+"/kit/film.html")
+        e=subprocess.Popen(["ffmpeg","-v","error","-y","-f","mjpeg","-framerate",A["fpsFrac"],"-i","-",
+          "-vf","scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+          "-c:v","libx264","-crf","18","-preset","veryfast","-g","30","-threads","2",
+          "-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",dest],stdin=subprocess.PIPE)
+        try:
+            for n in range(a,b):
+                e.stdin.write(grab(g,n))
+                if n%120==0: print("frame",n,flush=True)
+            e.stdin.close()
+            if e.wait()!=0:raise RuntimeError("ffmpeg failed while encoding part")
+        except BaseException:
+            if e.stdin and not e.stdin.closed:e.stdin.close()
+            if e.poll() is None:e.terminate();e.wait()
+            raise
+        finally:br.close()
+
+def info(p):
+    with sync_playwright() as pw:
+        br,g=page(pw,serve(p)+"/kit/film.html")
+        try:return g.evaluate("INFO")
+        finally:br.close()
+
+def show_info(I):
+    for s in I:
+        print(f"{s['i']:2d} {s['start']:6.2f}-{s['end']:6.2f} {s['footage'] or '-':7s}{s['prop'] or '-':18s}",
+              "  !! "+"; ".join(s["warn"]) if s["warn"] else "ok")
+
+def final(p,j,dest,argv):
+    A=j["auto"];N=A["total"]
+    if not os.path.isfile(f"{p}/mix.wav"):die("Missing mix.wav. Run voice.py PROJECT first.")
+    I=info(p);show_info(I)
+    warnings=[(s["i"],w) for s in I for w in s["warn"]]
+    if any("unknown prop" in w or "both footage and prop" in w for _,w in warnings):die("Fix invalid scenes in project.json before rendering.")
+    if warnings and "--allow-warnings" not in argv:die("Preflight has warnings. Run check --motion and fix the scenes. If visually reviewed and intentional, use --allow-warnings.")
+    try:
+        jobs=int(argv[argv.index("--workers")+1]) if "--workers" in argv else int(os.environ.get("REELKIT_WORKERS","2"))
+    except (ValueError,IndexError):die("--workers must be an integer")
+    jobs=max(1,min(4,jobs,N));parts=[(N*k//jobs,N*(k+1)//jobs) for k in range(jobs)]
+    dest=os.path.abspath(dest);os.makedirs(os.path.dirname(dest),exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="render-",dir=p) as tmp:
+        procs=[]
+        try:
+            for k,(a,b) in enumerate(parts):
+                procs.append(subprocess.Popen([sys.executable,__file__,p,"_part",str(a),str(b),f"{tmp}/part{k}.mp4"]))
+            statuses=[proc.wait() for proc in procs]
+            if any(statuses):raise RuntimeError(f"One or more render workers failed: {statuses}")
+        finally:
+            for proc in procs:
+                if proc.poll() is None:proc.terminate();proc.wait()
+        concat=f"{tmp}/parts.txt";Path(concat).write_text("".join(f"file part{k}.mp4\n" for k in range(jobs)))
+        mux=f"{tmp}/output.mp4"
+        sh(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",concat,"-i",f"{p}/mix.wav",
+          "-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-af","apad",
+          "-shortest","-movflags","+faststart",mux])
+        shutil.copyfile(mux,dest)
+        raw=out(["ffprobe","-v","error","-count_packets","-select_streams","v","-show_entries","stream=nb_read_packets:format=duration,size","-of","json",dest])
+        details=json.loads(raw);count=int(details["streams"][0]["nb_read_packets"])
+        if count!=N:raise RuntimeError(f"Video has {count} frames, expected {N}: inspect output before publishing.")
+        print("DONE",dest,"frames",count,"duration",details["format"]["duration"],"seconds",flush=True)
+
+def main():
+    if len(sys.argv)<3:die(__doc__)
+    p,c=sys.argv[1:3];p=os.path.abspath(p);argv=sys.argv[3:];j=load(p);A=j["auto"];F=A["fps"]
+    if c=="_part":
+        pages(p,A,int(argv[0]),int(argv[1]),argv[2]);return
+    if c=="final":
+        if not argv:die("Specify an output MP4")
+        final(p,j,argv[0],argv[1:]);return
+    if c=="cover":
+        if not j.get("cover"):die('Add "cover" to project.json first, see references/scenes.md')
+        if not argv:die("Specify an output JPG")
+        with sync_playwright() as pw:
+            br,g=page(pw,serve(p)+"/kit/film.html")
+            try:
+                z=g.evaluate("cover()");Path(argv[0]).write_bytes(base64.b64decode(z["u"].split(",")[1]));print("LOOK AT",argv[0],*z["warn"])
+            finally:br.close()
+        return
+    if c not in ("check","still"):die(__doc__)
     os.makedirs(f"{p}/st",exist_ok=True)
     with sync_playwright() as pw:
         br,g=page(pw,serve(p)+"/kit/film.html");I=g.evaluate("INFO");L=[]
-        if c=="check":
-            for s in I: print(f"{s['i']:2d} {s['start']:6.2f}-{s['end']:6.2f} {s['footage'] or '-':7s}{s['prop'] or '-':13s}","  !! "+"; ".join(s["warn"]) if s["warn"] else "ok")
-            T=[max(s["start"]+.4,s["end"]-.22) for s in I]
-        else: T=[float(x) for x in sys.argv[3:]]
-        for k,t in enumerate(T): n=min(A["total"]-1,round(t*F));f=f"{p}/st/{c}{k}.jpg";open(f,"wb").write(grab(g,n));L.append(f)
-        sheet(L,f"{p}/{c}.jpg",min(6,len(L)),390);print("LOOK AT",f"{p}/{c}.jpg")
+        try:
+            if c=="check":
+                show_info(I)
+                phases=[.24,.55,.81] if "--motion" in argv else [.76]
+                T=[s["start"]+(s["end"]-s["start"])*ph for s in I for ph in phases]
+            else:T=[float(x) for x in argv]
+            if not T:die("Specify at least one time in output seconds")
+            for k,t in enumerate(T):
+                n=max(0,min(A["total"]-1,round(t*F)));f=f"{p}/st/{c}{k}.jpg"
+                Path(f).write_bytes(grab(g,n));L.append(f)
+            sheet(L,f"{p}/{c}.jpg",min(6,len(L)),390);print("LOOK AT",f"{p}/{c}.jpg")
+        finally:br.close()
+
+if __name__=="__main__":main()

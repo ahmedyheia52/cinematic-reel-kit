@@ -1,0 +1,611 @@
+{
+  "quality": "cinematic",
+  "count": 75,
+  "samples": [
+    0.34,
+    0.8
+  ],
+  "errors": [],
+  "scenes": [
+    {
+      "i": 1,
+      "start": 0,
+      "end": 3.5,
+      "footage": "",
+      "prop": "rock_lift",
+      "warn": []
+    },
+    {
+      "i": 2,
+      "start": 3.5,
+      "end": 7,
+      "footage": "",
+      "prop": "rock_fall",
+      "warn": []
+    },
+    {
+      "i": 3,
+      "start": 7,
+      "end": 10.5,
+      "footage": "",
+      "prop": "shatter",
+      "warn": []
+    },
+    {
+      "i": 4,
+      "start": 10.5,
+      "end": 14,
+      "footage": "",
+      "prop": "chain_break",
+      "warn": []
+    },
+    {
+      "i": 5,
+      "start": 14,
+      "end": 17.5,
+      "footage": "",
+      "prop": "lock",
+      "warn": []
+    },
+    {
+      "i": 6,
+      "start": 17.5,
+      "end": 21,
+      "footage": "",
+      "prop": "door",
+      "warn": []
+    },
+    {
+      "i": 7,
+      "start": 21,
+      "end": 24.5,
+      "footage": "",
+      "prop": "stairs",
+      "warn": []
+    },
+    {
+      "i": 8,
+      "start": 24.5,
+      "end": 28,
+      "footage": "",
+      "prop": "infinity",
+      "warn": []
+    },
+    {
+      "i": 9,
+      "start": 28,
+      "end": 31.5,
+      "footage": "",
+      "prop": "hourglass",
+      "warn": []
+    },
+    {
+      "i": 10,
+      "start": 31.5,
+      "end": 35,
+      "footage": "",
+      "prop": "domino_row",
+      "warn": []
+    },
+    {
+      "i": 11,
+      "start": 35,
+      "end": 38.5,
+      "footage": "",
+      "prop": "towers",
+      "warn": []
+    },
+    {
+      "i": 12,
+      "start": 38.5,
+      "end": 42,
+      "footage": "",
+      "prop": "coins",
+      "warn": []
+    },
+    {
+      "i": 13,
+      "start": 42,
+      "end": 45.5,
+      "footage": "",
+      "prop": "balloon",
+      "warn": []
+    },
+    {
+      "i": 14,
+      "start": 45.5,
+      "end": 49,
+      "footage": "",
+      "prop": "balance",
+      "warn": []
+    },
+    {
+      "i": 15,
+      "start": 49,
+      "end": 52.5,
+      "footage": "",
+      "prop": "water",
+      "warn": []
+    },
+    {
+      "i": 16,
+      "start": 52.5,
+      "end": 56,
+      "footage": "",
+      "prop": "clay",
+      "warn": []
+    },
+    {
+      "i": 17,
+      "start": 56,
+      "end": 59.5,
+      "footage": "",
+      "prop": "gift",
+      "warn": []
+    },
+    {
+      "i": 18,
+      "start": 59.5,
+      "end": 63,
+      "footage": "",
+      "prop": "lantern",
+      "warn": []
+    },
+    {
+      "i": 19,
+      "start": 63,
+      "end": 66.5,
+      "footage": "",
+      "prop": "ring_missing",
+      "warn": []
+    },
+    {
+      "i": 20,
+      "start": 66.5,
+      "end": 70,
+      "footage": "",
+      "prop": "code_glyph",
+      "warn": []
+    },
+    {
+      "i": 21,
+      "start": 70,
+      "end": 73.5,
+      "footage": "",
+      "prop": "paper_flip",
+      "warn": []
+    },
+    {
+      "i": 22,
+      "start": 73.5,
+      "end": 77,
+      "footage": "",
+      "prop": "file_cards",
+      "warn": []
+    },
+    {
+      "i": 23,
+      "start": 77,
+      "end": 80.5,
+      "footage": "",
+      "prop": "wifi",
+      "warn": []
+    },
+    {
+      "i": 24,
+      "start": 80.5,
+      "end": 84,
+      "footage": "",
+      "prop": "browser",
+      "warn": []
+    },
+    {
+      "i": 25,
+      "start": 84,
+      "end": 87.5,
+      "footage": "",
+      "prop": "orbit",
+      "warn": []
+    },
+    {
+      "i": 26,
+      "start": 87.5,
+      "end": 91,
+      "footage": "",
+      "prop": "quran_open",
+      "warn": []
+    },
+    {
+      "i": 27,
+      "start": 91,
+      "end": 94.5,
+      "footage": "",
+      "prop": "prayer_beads",
+      "warn": []
+    },
+    {
+      "i": 28,
+      "start": 94.5,
+      "end": 98,
+      "footage": "",
+      "prop": "mosque_arch",
+      "warn": []
+    },
+    {
+      "i": 29,
+      "start": 98,
+      "end": 101.5,
+      "footage": "",
+      "prop": "crescent",
+      "warn": []
+    },
+    {
+      "i": 30,
+      "start": 101.5,
+      "end": 105,
+      "footage": "",
+      "prop": "guidance_compass",
+      "warn": []
+    },
+    {
+      "i": 31,
+      "start": 105,
+      "end": 108.5,
+      "footage": "",
+      "prop": "prayer_rug",
+      "warn": []
+    },
+    {
+      "i": 32,
+      "start": 108.5,
+      "end": 112,
+      "footage": "",
+      "prop": "prayer_hands",
+      "warn": []
+    },
+    {
+      "i": 33,
+      "start": 112,
+      "end": 115.5,
+      "footage": "",
+      "prop": "seed_grow",
+      "warn": []
+    },
+    {
+      "i": 34,
+      "start": 115.5,
+      "end": 119,
+      "footage": "",
+      "prop": "tree_storm",
+      "warn": []
+    },
+    {
+      "i": 35,
+      "start": 119,
+      "end": 122.5,
+      "footage": "",
+      "prop": "rock_obstacle",
+      "warn": []
+    },
+    {
+      "i": 36,
+      "start": 122.5,
+      "end": 126,
+      "footage": "",
+      "prop": "tunnel_light",
+      "warn": []
+    },
+    {
+      "i": 37,
+      "start": 126,
+      "end": 129.5,
+      "footage": "",
+      "prop": "candle_hope",
+      "warn": []
+    },
+    {
+      "i": 38,
+      "start": 129.5,
+      "end": 133,
+      "footage": "",
+      "prop": "rain_drought",
+      "warn": []
+    },
+    {
+      "i": 39,
+      "start": 133,
+      "end": 136.5,
+      "footage": "",
+      "prop": "butterfly_emerge",
+      "warn": []
+    },
+    {
+      "i": 40,
+      "start": 136.5,
+      "end": 140,
+      "footage": "",
+      "prop": "sunrise_hope",
+      "warn": []
+    },
+    {
+      "i": 41,
+      "start": 140,
+      "end": 143.5,
+      "footage": "",
+      "prop": "two_paths",
+      "warn": []
+    },
+    {
+      "i": 42,
+      "start": 143.5,
+      "end": 147,
+      "footage": "",
+      "prop": "footsteps_return",
+      "warn": []
+    },
+    {
+      "i": 43,
+      "start": 147,
+      "end": 150.5,
+      "footage": "",
+      "prop": "clean_mirror",
+      "warn": []
+    },
+    {
+      "i": 44,
+      "start": 150.5,
+      "end": 154,
+      "footage": "",
+      "prop": "new_page",
+      "warn": []
+    },
+    {
+      "i": 45,
+      "start": 154,
+      "end": 157.5,
+      "footage": "",
+      "prop": "leaf_regrow",
+      "warn": []
+    },
+    {
+      "i": 46,
+      "start": 157.5,
+      "end": 161,
+      "footage": "",
+      "prop": "clear_water",
+      "warn": []
+    },
+    {
+      "i": 47,
+      "start": 161,
+      "end": 164.5,
+      "footage": "",
+      "prop": "wheat_growth",
+      "warn": []
+    },
+    {
+      "i": 48,
+      "start": 164.5,
+      "end": 168,
+      "footage": "",
+      "prop": "bird_provision",
+      "warn": []
+    },
+    {
+      "i": 49,
+      "start": 168,
+      "end": 171.5,
+      "footage": "",
+      "prop": "well_water",
+      "warn": []
+    },
+    {
+      "i": 50,
+      "start": 171.5,
+      "end": 175,
+      "footage": "",
+      "prop": "sailing_boat",
+      "warn": []
+    },
+    {
+      "i": 51,
+      "start": 175,
+      "end": 178.5,
+      "footage": "",
+      "prop": "stream_flow",
+      "warn": []
+    },
+    {
+      "i": 52,
+      "start": 178.5,
+      "end": 182,
+      "footage": "",
+      "prop": "palm_dates",
+      "warn": []
+    },
+    {
+      "i": 53,
+      "start": 182,
+      "end": 185.5,
+      "footage": "",
+      "prop": "leaf_fall",
+      "warn": []
+    },
+    {
+      "i": 54,
+      "start": 185.5,
+      "end": 189,
+      "footage": "",
+      "prop": "candle_life",
+      "warn": []
+    },
+    {
+      "i": 55,
+      "start": 189,
+      "end": 192.5,
+      "footage": "",
+      "prop": "sundial",
+      "warn": []
+    },
+    {
+      "i": 56,
+      "start": 192.5,
+      "end": 196,
+      "footage": "",
+      "prop": "sand_time",
+      "warn": []
+    },
+    {
+      "i": 57,
+      "start": 196,
+      "end": 199.5,
+      "footage": "",
+      "prop": "dandelion",
+      "warn": []
+    },
+    {
+      "i": 58,
+      "start": 199.5,
+      "end": 203,
+      "footage": "",
+      "prop": "vanishing_footprints",
+      "warn": []
+    },
+    {
+      "i": 59,
+      "start": 203,
+      "end": 206.5,
+      "footage": "",
+      "prop": "heart_heal",
+      "warn": []
+    },
+    {
+      "i": 60,
+      "start": 206.5,
+      "end": 210,
+      "footage": "",
+      "prop": "heart_clean",
+      "warn": []
+    },
+    {
+      "i": 61,
+      "start": 210,
+      "end": 213.5,
+      "footage": "",
+      "prop": "helping_hands",
+      "warn": []
+    },
+    {
+      "i": 62,
+      "start": 213.5,
+      "end": 217,
+      "footage": "",
+      "prop": "feather_balance",
+      "warn": []
+    },
+    {
+      "i": 63,
+      "start": 217,
+      "end": 220.5,
+      "footage": "",
+      "prop": "untangle_rope",
+      "warn": []
+    },
+    {
+      "i": 64,
+      "start": 220.5,
+      "end": 224,
+      "footage": "",
+      "prop": "ark_storm",
+      "warn": []
+    },
+    {
+      "i": 65,
+      "start": 224,
+      "end": 227.5,
+      "footage": "",
+      "prop": "ancient_well",
+      "warn": []
+    },
+    {
+      "i": 66,
+      "start": 227.5,
+      "end": 231,
+      "footage": "",
+      "prop": "torn_shirt",
+      "warn": []
+    },
+    {
+      "i": 67,
+      "start": 231,
+      "end": 234.5,
+      "footage": "",
+      "prop": "grain_storage",
+      "warn": []
+    },
+    {
+      "i": 68,
+      "start": 234.5,
+      "end": 238,
+      "footage": "",
+      "prop": "parting_sea",
+      "warn": []
+    },
+    {
+      "i": 69,
+      "start": 238,
+      "end": 241.5,
+      "footage": "",
+      "prop": "river_basket",
+      "warn": []
+    },
+    {
+      "i": 70,
+      "start": 241.5,
+      "end": 245,
+      "footage": "",
+      "prop": "ancient_cave",
+      "warn": []
+    },
+    {
+      "i": 71,
+      "start": 245,
+      "end": 248.5,
+      "footage": "",
+      "prop": "ancient_city",
+      "warn": []
+    },
+    {
+      "i": 72,
+      "start": 248.5,
+      "end": 252,
+      "footage": "",
+      "prop": "oil_lamp",
+      "warn": []
+    },
+    {
+      "i": 73,
+      "start": 252,
+      "end": 255.5,
+      "footage": "",
+      "prop": "mountain_path",
+      "warn": []
+    },
+    {
+      "i": 74,
+      "start": 255.5,
+      "end": 259,
+      "footage": "",
+      "prop": "olive_branch",
+      "warn": []
+    },
+    {
+      "i": 75,
+      "start": 259,
+      "end": 262.5,
+      "footage": "",
+      "prop": "bridge_crossing",
+      "warn": []
+    }
+  ]
+}

@@ -53,4 +53,9 @@ def browser():
     for t in("swiftshader","al2023"): tarfile.open(fileobj=io.BytesIO(brotli.decompress(z.extractfile(f"package/bin/{t}.tar.br").read()))).extractall(BIN,filter="data")
     print("browser ready" if ok() else "!! No browser with WebGL could be started. Install Chrome or Chromium, then run setup.py again.")
 if __name__=="__main__":
-    python_packages();ffmpeg();speech();browser();print("READY",HOME)
+    if "--preview-only" in sys.argv:
+        missing=[name for mod,name in (("PIL","pillow"),("playwright","playwright")) if importlib.util.find_spec(mod) is None]
+        if missing:pip(*missing)
+        browser();print("PREVIEW READY",HOME)
+    else:
+        python_packages();ffmpeg();speech();browser();print("READY",HOME)

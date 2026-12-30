@@ -62,13 +62,15 @@ Look at `cutout.jpg` before using cut-outs. Holes in clothing or background stuc
 No AI face restoration on real people. It invents features.
 
 ## 4. Scenes
-Read `references/scenes.md` (format, text roles, prop list, how to choose a metaphor) and fill `scenes` in `project.json`. In short: one idea per scene, 1.3 to 4.5 s each, two to three text lines, one emphasised word group, footage in about half the scenes, never the same background three times in a row. The first scene is the hook: its strongest words must be on screen within the first second and a half. Also fill `cover`.
+Read `references/scenes.md` (format, text roles, all 75 props, how to choose a metaphor) and fill `scenes` in `project.json`. In short: one idea per scene, 1.3 to 4.5 s each, two to three text lines, one emphasised word group, footage in about half the scenes, never the same background three times in a row. The first scene is the hook: its strongest words must be on screen within the first second and a half. Also fill `cover`.
+
+For wisdom, religious and story clips, prefer the 50 symbolic/natural scenes over technology icons. Use `calm: true` for gentle movement, `quality3d: "cinematic"` for final renders, and let the engine adapt the story motion to the shot duration unless a word needs an explicit absolute source-time cue. Use metaphors and objects, not depictions of God, prophets or angels. Do not invent sacred text for book textures. Check early, middle and late motion, not just a single still. For a prop-only test with no speech or source clip, run `python3 scripts/setup.py --preview-only` and `python3 scripts/preview_props.py --only tree_storm seed_grow --samples 3` from the skill root.
 
 ## 5. Check, then render
 1. `python3 voice.py PROJECT` plus only what was asked: `--isolate` to remove music under the voice, `--sfx`, `--music`. Default is voice only. No music or effects on religious or solemn clips unless the user asks.
-2. `python3 render.py PROJECT check` and open `check.jpg`. Fix every `!!` and anything ugly: text over a face, a chin under text (set `full.y`), an empty prop, a word appearing in the wrong scene.
+2. `python3 render.py PROJECT check --motion` and open `check.jpg`. Fix every `!!` and anything ugly: text over a face, a chin under text (set `full.y`), an empty prop, a word appearing in the wrong scene.
 3. `python3 transcribe.py PROJECT --file check.wav`: the final mix must still give the same sentences.
-4. `python3 render.py PROJECT final OUT.mp4`. Run it alone: two renders or a render plus speech models at once can run out of memory. Budget about 0.5 s per frame on two cores (a 40 s reel takes about 9 minutes), and run it in the background if commands have a time limit.
+4. `python3 render.py PROJECT final OUT.mp4`. Run it alone: two renders or a render plus speech models at once can run out of memory. Render duration depends on hardware and prop complexity; the cinematic mode costs more than draft. Use `--workers 1` if memory is limited, and run it in the background if commands have a time limit. Final preflight blocks scene warnings; fix them, or use `--allow-warnings` only after visual review of intentional warnings.
 5. `python3 render.py PROJECT cover COVER.jpg` and look at it: open eyes, no hand over the face, three to five words.
 
 ## 6. The laptop version (always)
