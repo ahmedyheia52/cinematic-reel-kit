@@ -6,13 +6,13 @@ Videos are built from this repo, not from a separate copy of the original.
 - This repo: https://github.com/ahmedyheia52/cinematic-reel-kit
 - The original kit (upstream): https://github.com/shariefabdelmonem/cinematic-reel-kit
 
-The local clone is at `/workspace/kit-upstream`. Its `origin` is the original kit, so a
+The local clone is at `/workspace/cinematic-reel-kit`. Its `origin` is the original kit, so a
 `git fetch origin` there picks up new commits from Sharief. Pushing goes to this repo by URL.
 
 ## Before every video: pull the newest kit
 
 ```
-cd /workspace/kit-upstream
+cd /workspace/cinematic-reel-kit
 git fetch origin
 git merge origin/main
 git push git@github.com:ahmedyheia52/cinematic-reel-kit.git main
