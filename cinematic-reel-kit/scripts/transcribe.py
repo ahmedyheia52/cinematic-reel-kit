@@ -66,7 +66,13 @@ if a.srt:
         m=re.search(r"([\d:.,]+)\s*-->\s*([\d:.,]+)",b)
         if m:
             w=re.sub(r"<[^>]+>","",b[m.end():]).split();s,e=T(m[1]),T(m[2]);c=np.cumsum([0]+[len(x)+1 for x in w]);L.append([(x,s+(e-s)*c[i]/c[-1],True) for i,x in enumerate(w)])
-    show(L);json.dump([[w,round(t,2)] for l in L for w,t,_ in l],open(f"{p}/words.json","w"),ensure_ascii=False);raise SystemExit
+    show(L)
+    rows=[[w,round(t,3)] for l in L for w,t,_ in l]
+    if not rows: raise SystemExit("No valid subtitle words found in SRT")
+    json.dump(rows,open(f"{p}/words.json","w"),ensure_ascii=False)
+    # Word-level timing is estimated between the supplied subtitle boundaries.
+    json.dump(list(range(len(rows))),open(f"{p}/word_review.json","w"))
+    raise SystemExit
 if a.text and os.path.exists(f"{p}/words.json"): W=json.load(open(f"{p}/words.json"))
 else:
     from faster_whisper import WhisperModel
@@ -74,8 +80,11 @@ else:
     m=WhisperModel(WHISPER,device="cpu",compute_type="int8",cpu_threads=os.cpu_count() or 2,local_files_only=True);s,_=m.transcribe(x,language=a.lang,word_timestamps=True,beam_size=5,condition_on_previous_text=False,vad_filter=True,initial_prompt=a.hint)
     L=[[(w.word.strip(),float(w.start),w.probability<.5) for w in q.words] for q in s];W=[[w,round(t,2)] for l in L for w,t,_ in l]
     if not a.text:
-        T=iter(snap([t for l in L for _,t,_ in l]));show([[(w,next(T),q) for w,_,q in l] for l in L])
-    if a.file=="a.wav": json.dump(W,open(f"{p}/words.json","w"),ensure_ascii=False)
+        times=snap([t for l in L for _,t,_ in l]);T=iter(times);show([[(w,next(T),q) for w,_,q in l] for l in L])
+    if a.file=="a.wav" and not a.text:
+        T=times;W=[[w,round(t,3)] for (w,_,q),t in zip((v for l in L for v in l),T)]
+        json.dump(W,open(f"{p}/words.json","w"),ensure_ascii=False)
+        json.dump([i for i,(_,_,q) in enumerate(v for l in L for v in l) if q],open(f"{p}/word_review.json","w"))
 if a.text:
     P=[l.split() for l in open(a.text,encoding="utf-8").read().splitlines() if l.strip()];Z=[w for l in P for w in l];n,m=len(Z),len(W);A=[norm(z) for z in Z];B=[norm(w) for w,_ in W]
     S=np.zeros((n+1,m+1));S[1:,0]=-.35*np.arange(1,n+1);S[0,1:]=-.35*np.arange(1,m+1);K=np.zeros((n+1,m+1),int);K[1:,0]=1;K[0,1:]=2
@@ -101,3 +110,7 @@ if a.text:
     c=0;O=[]
     for l in P: O.append([(w,t[c+i],not good[c+i]) for i,w in enumerate(l)]);c+=len(l)
     show(O);print(f"matched {sum(good)}/{n}. A ? here means the time is estimated: check it against the loudness map.")
+
+    if a.file=="a.wav":
+        json.dump([[w,round(t,3)] for l in O for w,t,_ in l],open(f"{p}/words.json","w"),ensure_ascii=False)
+        json.dump([i for i,(_,_,q) in enumerate(v for l in O for v in l) if q],open(f"{p}/word_review.json","w"))

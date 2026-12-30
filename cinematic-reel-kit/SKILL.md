@@ -1,89 +1,51 @@
 ---
 name: cinematic-reel-kit
-description: Turns any talking video (phone clip, podcast, lecture, old TV recording) into a cinematic 9:16 reel in Arabic or English, with word-synced kinetic typography, 3D metaphor scenes, cleaned footage, background-music removal, the user's logo, and a second version with the edit playing on a laptop screen. Self-contained. Use for "اعمل الفيديو ده ريل سينمائي", "حوّل الفيديو لموشن جرافيك", "منتج الفيديو باحتراف", "شيل الموسيقى وركب نص متحرك", "make this a cinematic reel", or a talking clip sent with a request for a designed, premium edit. Not for simple silence cutting with plain captions.
+description: Autonomously makes a cinematic 9:16 reel from an uploaded talking video, Arabic or English, with verified word-synced captions, meaning-led 3D storytelling, camera cuts, transitions and clean voice. Use for "اعمل ريل", "اعمل الفيديو ده ريل سينمائي", "منتج الفيديو", "make a reel", or a scholar's talk sent with a request for a premium edit. No design questionnaire.
 ---
 
-# Cinematic reel kit
+# Cinematic Reel Kit V3 — autonomous director
 
-One clip in, **two finished MP4s out, always**: the full-screen reel, and the same edit playing on a laptop screen beside the original clip. Everything is drawn from `project.json`; you write scenes, the engine handles timing, layout, 3D, transitions and motion blur.
+**One uploaded talking clip + "اعمل ريل" = one finished vertical MP4 and cover.** You, the host assistant, are the director. Analyze, choose, execute, visually review and correct; do not make the user design the reel. Do not ask about brand, prop, cut, camera, palette or soundtrack unless they specifically want a choice. Use an actual supplied/saved brand if available; otherwise select a coherent palette and no invented logo or CTA. The laptop version is available on request, not a default render. Reply in the user's language.
 
-Reply in the user's language. Work through the steps in order. Two rules come from real failures: **look at the images each step tells you to look at**, and **never render the full film before `check` is clean**.
+## 0. Setup
+From the writable skill directory run `python3 scripts/setup.py`. The models, fonts and Three.js are bundled except the speech model (~250 MB, checksum verified) and required Python/browser dependencies. If setup cannot obtain a dependency, report it clearly; use supplied SRT/word timings if speech recognition is unavailable. Do not claim a completed render if a dependency failed. Read `references/directing.md` and `references/scenes.md`.
 
-## Ask about the brand first
-Before designing, ask **once**, in the user's language, in one message or one question card. Skip whatever they already answered or attached. If the chat, their saved preferences or an attached `brand-kit.zip` already gives it, confirm in one line instead of asking.
+## 1. Inspect the clip, not just its filename
+`python3 scripts/inspect_clip.py VIDEO PROJECT`. Open `sheet.jpg` and `face.png`. Note existing captions, important facial expressions, original channel credit, crop, noise and possible underlying music. Decide the highest safe footage treatment:
+- Clean, sufficiently large vertical face: full screen for intimate/important statements, card for context.
+- Clean complete body and plain background: cutout can be used only after inspecting the actual cutout.
+- Old, compressed, soft, busy or horizontal: card; never reconstruct a person's face with AI.
+Use 3D metaphors especially when the source is visually repetitive or the talk becomes abstract, but return to the speaker when credibility, expression or context matters.
 
-1. **Visual identity**: "عندك هوية بصرية نمشي عليها؟" Options: I have a logo and will upload it / I have brand colours (send the codes) / I have a brand-kit file from last time / No, choose for me.
-2. **Logo use** (only if there is a logo): small in the corner and on an end card (recommended) / corner only / end card only. A transparent PNG or an SVG is best; a photo or JPG works.
-3. **Their laptop** (optional): a photo of their own laptop, if they want the second version shown on it. Without a photo the built-in laptop is used: do not wait for one.
-4. **Sound**: voice only (recommended) / soft effects / effects and light music. Do not offer music for religious or solemn clips.
+## 2. Exact words and timing
+Run `python3 scripts/project.py PROJECT init` with **no --keep and no tail**; preserve the entire source by default. Visual edits are not speech cuts. Then `python3 scripts/transcribe.py PROJECT` (or `--lang en`, `--hint "names, terms"`, or `--srt FILE` if exact subtitles supplied). The small model can mishear Arabic dialect, names, verses and hadith. Write exact spoken words to `right.txt` when correction can be verified, then run `python3 scripts/transcribe.py PROJECT --text right.txt`; this stores a corrected timed transcript. Compare with available audio, burned captions, and user-provided text; do not invent sacred quotations or silently paraphrase speech. If a word cannot be verified, flag it for review; ask only if exact sacred wording, a missing file, or another essential issue truly blocks responsible completion. Do not assume amplitude determines emotion.
+If supplied branding exists, use `brand.py PROJECT --logo LOGO --colors "#0B5ED7,#F2A900"` or `--use brand-kit.zip`, inspect `brand.jpg` and apply `--chip` if recolouring is forbidden. No logo or handle is invented. No endcard by default.
 
-In the same message, invite them to add a name or handle and a closing line for the end card, for example `@name` and "تابعني للمزيد" (optional).
+## 3. Prepare footage
+`python3 scripts/prep_footage.py PROJECT --preview ...`; open `prep.jpg`, adjust, then run without `--preview`. Options: `--scan P`, `--lift .5`, `--bw`, `--caption x,y,w,h` for baked captions, `--focus`, `--rows A,B`, `--cutout`. Never cut out weak footage. Inspect `cutout.jpg` before allowing cutouts. Preserve visible source credit or add known credit using the project source field. Never identify the speaker by face alone.
 
-If they say they will upload a logo, wait for the file: tell them to attach it in the chat. Do steps 0 to 2 meanwhile. If they do not answer or say "choose", take a palette from `references/scenes.md` that suits the topic, use no logo, and say so. Never invent a logo, never take one from the internet, and never use a logo seen inside the clip as the user's own.
+## 4. Direct the edit (this is your creative job; do not ask the user)
+Run `python3 scripts/director.py PROJECT analyze`. Read `analysis.json`: exact timed words, suggested phrase ranges, timing and pauses, catalogue. Read the whole talk for its narrative arc; make a plan that reflects what is actually said, rather than simply using whichever keyword occurs. Follow the indexed plan schema in `references/directing.md`. Save `director-plan.json`, then:
+```bash
+python3 scripts/director.py PROJECT compile --plan director-plan.json --footage card
+python3 scripts/director.py PROJECT audit
+```
+Use `--footage full` or `cutout` only when step 3 supports it; card is the conservative default. The compiler keeps every timed word and source frame in order, generates captions, motion and cover, clamps transitions within their neighbours. The host assistant selects meaning-led shots, transitions, emphasis, and word-cued actions. Plan a clear visual opening without moving later speech to the front. For a continuous metaphor, change camera inside the same 3D scene rather than resetting its animation. Keep transition choices restrained: cuts for decisive changes of thought, softer dissolves for reflection, a light reveal when the meaning genuinely changes to relief; not an effect at every cut. Use only permitted stock prop IDs. For stories and religious talks choose natural, symbolic illustrations; do not depict God, prophets or angels or fabricate religious text. Prefer a few strong visual ideas over many random props; don't make all reels identical.
+If you genuinely cannot author a semantic plan, `compile` without `--plan` runs the clearly labelled offline heuristic; it does not understand narrative like the host AI. The old manually authored project format and legacy transitions still work.
 
-## 0. Setup (once per workspace)
-Copy the skill folder somewhere writable if it is read-only, then run `python3 scripts/setup.py`. The 3D library, fonts, cut-out model, voice model and laptop scene are inside the skill. Setup only adds missing Python packages from PyPI and one speech model from the npm registry (250 MB, checksum verified). It never uses GitHub.
-If the workspace has no network at all, everything still works except automatic transcription: ask the user for an SRT or a timed transcript. If a Python package cannot be installed either, name it and stop. Run the scripts from `scripts/`.
+## 5. Sound, review, render
+1. `python3 scripts/voice.py PROJECT` (no music or effects). Add `--isolate` if underlying music needs removal; check that words are not damaged. Original source audio is retained if not isolated; no music is generated or added. Preserve dialogue timing and final word; no automatic cut whoosh or dialogue fade. Only explicit requests warrant effects; keep them subdued, never on sacred recitation.
+2. `python3 scripts/render.py PROJECT check --motion` and inspect `check.jpg` (every scene at three times) and `qc-layout.json`. `python3 scripts/render.py PROJECT transitions`; inspect `transitions.jpg` and `transitions.json` around boundaries. Correct warnings, cropped faces or captions, overcrowding, repeated motifs, weak contrast and inappropriate visual associations. Recompile/recheck or adjust non-text visual settings; run `director.py PROJECT audit` again. No final render until warnings are fixed or visually verified as intentional.
+3. Inspect/check the final mix; where possible compare recognition of `check.wav` with the original exact words (`transcribe.py PROJECT --file check.wav`, which must not overwrite the main transcript). Do not claim that speech or isolation was heard/verified when not possible.
+4. Optional draft playable preview: `python3 scripts/render.py PROJECT preview preview.mp4 --workers 1` (540×960). Preview and improve automatically; do not block on a design approval. Final: `python3 scripts/render.py PROJECT final reel.mp4 --workers 1` (1080×1920). One render at a time; use adequate runtime. The renderer verifies encoded frame count. `python3 scripts/render.py PROJECT cover cover.jpg`; inspect it. Make a deliberate cover from actual spoken words, not a fabricated hook.
+5. Deliver reel + cover. Mention any transcript uncertainty, incomplete input, or render/audio limitations, briefly. Attribute known source, do not invent a name or credit. If they specifically want the device version, see `references/device.md`; inspect any user-supplied laptop photo for private material before use.
 
-## 1. Inspect
-`python3 inspect_clip.py VIDEO PROJECT` then open `sheet.jpg` and `face.png`. Decide:
-
-| What you see | Footage style |
-|---|---|
-| Skin and eyes crisp, plain background, body complete | `cutout` (person on a coloured circle), mixed with `card` |
-| Face large and clear, vertical clip | `full` for the strongest lines, `card` between them |
-| Soft, old, scan lines, compressed, or busy background | `card` only, natural colours. **Never cut out or enlarge weak footage**: features disappear |
-
-Moments where the head leaves the frame or a hand hides the face: use a prop scene with no footage.
-
-## 2. Words
-The built-in speech model is small. It finds **when** things are said well, but **spells badly**, especially in dialect: it may swap a word for a formal one or mishear a name.
-1. `python3 transcribe.py PROJECT` (add `--lang en`, or `--hint "names, terms"`). A `?` marks doubt.
-2. Write `right.txt`: the exact words as spoken, one phrase per line, repeated takes included. Correct by sense, by any burned-in captions in the frames, and by what the user gave you. Do not improve the wording.
-3. `python3 transcribe.py PROJECT --text right.txt` makes the model align your exact words to the sound. Use this output for the scenes. Check any `?` against the loudness map from step 1.
-4. Show the user the lines you were unsure about, before or with the delivery. Never guess a Quran verse, hadith, name or number: verify or ask.
-
-If the user has subtitles: `--srt FILE` instead.
-
-**Edit list** (`--keep` in source seconds): trim pauses and repeated takes only when inspect says the gaps are clean. With a continuous bed, or a scholar's or another person's speech, keep it whole. Never cut in a way that changes meaning.
-
-`python3 project.py PROJECT init [--keep "0.9-3.8,11.5-20"] [--tail 1]`
-
-**Brand**: `python3 brand.py PROJECT --logo LOGO --colors "#0B5ED7,#F2A900" --handle "@name" --cta "line"`, with whatever the user gave (each part is optional; first colour = main). Then look at `brand.jpg`.
-- No colours given: they are read from the logo. Pale or very dark brand colours get readable versions automatically; the true colour stays on boxes, shapes and backgrounds.
-- The logo gets a version for light, dark and coloured pages. If the brand forbids recolouring, or `brand.jpg` looks wrong, add `--chip` (untouched, on a small plate). Badge logo that lost its white inside: `--keep-inside`.
-- `--font FILE` for a brand font; letters it lacks fall back to Cairo. `--corner right`, `--no-endcard`, and `--calm` (gentle camera, for religious or solemn clips).
-- Corner logo off but end card on: set `"cornerLogo": false` in project.json.
-- Brand kit from last time: `python3 brand.py PROJECT --use brand-kit.zip`.
-
-## 3. Footage
-`python3 prep_footage.py PROJECT --preview ...`, look at `prep.jpg`, adjust, then run without `--preview`. Useful: `--scan P` when inspect finds scan lines, `--lift .5` for dark clips, `--bw`, `--caption x,y,w,h` to clear burned-in captions (always do this when the clip has them and you use `full`, or they ghost behind the new text), `--focus` for landscape sources, `--rows A,B` for what the card shows (head to chest), `--cutout`.
-Look at `cutout.jpg` before using cut-outs. Holes in clothing or background stuck to the person means: use `card`.
-No AI face restoration on real people. It invents features.
-
-## 4. Scenes
-Read `references/scenes.md` (format, text roles, all 75 props, how to choose a metaphor) and fill `scenes` in `project.json`. In short: one idea per scene, 1.3 to 4.5 s each, two to three text lines, one emphasised word group, footage in about half the scenes, never the same background three times in a row. The first scene is the hook: its strongest words must be on screen within the first second and a half. Also fill `cover`.
-
-For wisdom, religious and story clips, prefer the 50 symbolic/natural scenes over technology icons. Use `calm: true` for gentle movement, `quality3d: "cinematic"` for final renders, and let the engine adapt the story motion to the shot duration unless a word needs an explicit absolute source-time cue. Use metaphors and objects, not depictions of God, prophets or angels. Do not invent sacred text for book textures. Check early, middle and late motion, not just a single still. For a prop-only test with no speech or source clip, run `python3 scripts/setup.py --preview-only` and `python3 scripts/preview_props.py --only tree_storm seed_grow --samples 3` from the skill root.
-
-## 5. Check, then render
-1. `python3 voice.py PROJECT` plus only what was asked: `--isolate` to remove music under the voice, `--sfx`, `--music`. Default is voice only. No music or effects on religious or solemn clips unless the user asks.
-2. `python3 render.py PROJECT check --motion` and open `check.jpg`. Fix every `!!` and anything ugly: text over a face, a chin under text (set `full.y`), an empty prop, a word appearing in the wrong scene.
-3. `python3 transcribe.py PROJECT --file check.wav`: the final mix must still give the same sentences.
-4. `python3 render.py PROJECT final OUT.mp4`. Run it alone: two renders or a render plus speech models at once can run out of memory. Render duration depends on hardware and prop complexity; the cinematic mode costs more than draft. Use `--workers 1` if memory is limited, and run it in the background if commands have a time limit. Final preflight blocks scene warnings; fix them, or use `--allow-warnings` only after visual review of intentional warnings.
-5. `python3 render.py PROJECT cover COVER.jpg` and look at it: open eyes, no hand over the face, three to five words.
-
-## 6. The laptop version (always)
-Make it for every clip without asking, unless the user says they want the reel only. Send the finished reel and cover first, so they have something to watch, then make this one; it takes about half as long as the reel. For their own laptop, ask for a photo taken from slightly above with the whole screen and keyboard visible and nothing private in view.
-Fill `device` in `project.json` (what the user asked, the clip's name, and short `chat` lines tied to scenes, see `references/device.md`; an empty chat leaves a third of the screen blank), then `python3 device.py PROJECT still 3 20`, look, then `final`. The default is a neutral laptop scene. To use a photo of the user's own computer see `references/device.md`. Before using any photo, look for private things on screens and papers (keys, emails, names), cover them, and warn the user.
-
-## Deliver
-Send the reel, the cover image, the laptop version, and, the first time a brand was set, `python3 brand.py PROJECT --export brand-kit.zip` with one line: attach this next time and you will not be asked again. Tell the user briefly: words to confirm, where the clip ends if it stops mid-sentence, that you cannot hear the audio yourself so they should listen once, and whose footage it is.
-- Someone else's clip: keep the channel's logo visible where possible and put `Source: ...` in `source`.
-- Do not name a person from their face. Use a name only if the user or the clip gives it.
-- The chat in the laptop scene is a designed summary of the edit, not a screen recording. Keep it true to what was done.
-
-If the user asks for a change, edit `project.json`, run `check`, render again to the same file name.
+## Reference and maintenance
+- `references/directing.md`: V3 plan, cuts, cameras, motion, audio, examples.
+- `references/scenes.md`: all original 75 props and manual format.
+- `scripts/make_reel.py` provides an optional CLI fallback with timed words or local speech model, not a substitute for the host's semantic and visual reviews.
+- `scripts/preview_props.py` renders standalone illustrations; `scripts/setup.py --preview-only` prepares the preview runtime.
+- When user asks for edits, retain the project, adjust plan, validate and render again. Never overwrite the source.
 
 ## Licences
-The code of this skill may be used and changed freely. Bundled parts keep their own licences, texts in `licenses/`: three.js (MIT), Cairo and Aref Ruqaa fonts (OFL), DPDFNet voice model (Apache 2.0), Robust Video Matting cut-out model `models/person.onnx` (GPL-3.0, source: PeterL1n/RobustVideoMatting, stored here at half precision). Keep `licenses/` when sharing. To share without GPL parts, delete `models/person.onnx`; only `--cutout` stops working.
+The code of this skill may be used and changed freely. Bundled components maintain their own licences in `licenses/`: Three.js (MIT), Cairo and Aref Ruqaa (OFL), DPDFNet voice model (Apache 2.0), and Robust Video Matting cut-out model (GPL-3.0, source PeterL1n/RobustVideoMatting, stored at half precision). Keep licence files when sharing; omitting `models/person.onnx` disables cutout.

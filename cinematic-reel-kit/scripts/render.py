@@ -13,12 +13,12 @@ from playwright.sync_api import sync_playwright
 
 def die(msg):raise SystemExit(msg)
 
-def pages(p,A,a,b,dest):
+def pages(p,A,a,b,dest,draft=False):
     with sync_playwright() as pw:
-        br,g=page(pw,serve(p)+"/kit/film.html")
+        br,g=page(pw,serve(p)+"/kit/film.html"+("?draft=1" if draft else ""))
         e=subprocess.Popen(["ffmpeg","-v","error","-y","-f","mjpeg","-framerate",A["fpsFrac"],"-i","-",
           "-vf","scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-          "-c:v","libx264","-crf","18","-preset","veryfast","-g","30","-threads","2",
+          "-c:v","libx264","-crf","23" if draft else "18","-preset","veryfast","-g","30","-threads","2",
           "-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",dest],stdin=subprocess.PIPE)
         try:
             for n in range(a,b):
@@ -48,7 +48,7 @@ def final(p,j,dest,argv):
     if not os.path.isfile(f"{p}/mix.wav"):die("Missing mix.wav. Run voice.py PROJECT first.")
     I=info(p);show_info(I)
     warnings=[(s["i"],w) for s in I for w in s["warn"]]
-    if any("unknown prop" in w or "both footage and prop" in w for _,w in warnings):die("Fix invalid scenes in project.json before rendering.")
+    if any(any(x in w for x in ('unknown prop','both footage and prop','unknown transition','unknown camera','unknown lighting','unknown text motion','not increasing','invalid transition')) for _,w in warnings):die("Fix invalid scenes in project.json before rendering.")
     if warnings and "--allow-warnings" not in argv:die("Preflight has warnings. Run check --motion and fix the scenes. If visually reviewed and intentional, use --allow-warnings.")
     try:
         jobs=int(argv[argv.index("--workers")+1]) if "--workers" in argv else int(os.environ.get("REELKIT_WORKERS","2"))
@@ -59,7 +59,7 @@ def final(p,j,dest,argv):
         procs=[]
         try:
             for k,(a,b) in enumerate(parts):
-                procs.append(subprocess.Popen([sys.executable,__file__,p,"_part",str(a),str(b),f"{tmp}/part{k}.mp4"]))
+                procs.append(subprocess.Popen([sys.executable,__file__,p,"_part",str(a),str(b),f"{tmp}/part{k}.mp4",*(["--draft"] if "--draft" in argv else [])]))
             statuses=[proc.wait() for proc in procs]
             if any(statuses):raise RuntimeError(f"One or more render workers failed: {statuses}")
         finally:
@@ -80,10 +80,10 @@ def main():
     if len(sys.argv)<3:die(__doc__)
     p,c=sys.argv[1:3];p=os.path.abspath(p);argv=sys.argv[3:];j=load(p);A=j["auto"];F=A["fps"]
     if c=="_part":
-        pages(p,A,int(argv[0]),int(argv[1]),argv[2]);return
-    if c=="final":
+        pages(p,A,int(argv[0]),int(argv[1]),argv[2],"--draft" in argv);return
+    if c in ("final","preview"):
         if not argv:die("Specify an output MP4")
-        final(p,j,argv[0],argv[1:]);return
+        final(p,j,argv[0],argv[1:]+(["--draft"] if c=="preview" else []));return
     if c=="cover":
         if not j.get("cover"):die('Add "cover" to project.json first, see references/scenes.md')
         if not argv:die("Specify an output JPG")
@@ -93,7 +93,7 @@ def main():
                 z=g.evaluate("cover()");Path(argv[0]).write_bytes(base64.b64decode(z["u"].split(",")[1]));print("LOOK AT",argv[0],*z["warn"])
             finally:br.close()
         return
-    if c not in ("check","still"):die(__doc__)
+    if c not in ("check","still","transitions"):die(__doc__)
     os.makedirs(f"{p}/st",exist_ok=True)
     with sync_playwright() as pw:
         br,g=page(pw,serve(p)+"/kit/film.html");I=g.evaluate("INFO");L=[]
@@ -102,12 +102,20 @@ def main():
                 show_info(I)
                 phases=[.24,.55,.81] if "--motion" in argv else [.76]
                 T=[s["start"]+(s["end"]-s["start"])*ph for s in I for ph in phases]
+            elif c=="transitions":
+                show_info(I);T=[]
+                for s in I[1:]:
+                    a=s['start'];pre=s.get('transitionBefore',.16);post=s.get('transitionAfter',.26)
+                    T.extend([a-pre-1/F,a-pre,(a-pre+a+post)/2,a+post,a+post+1/F])
+                if not T:T=[0]
+                Path(f"{p}/transitions.json").write_text(json.dumps(I,indent=2,ensure_ascii=False))
             else:T=[float(x) for x in argv]
             if not T:die("Specify at least one time in output seconds")
             for k,t in enumerate(T):
                 n=max(0,min(A["total"]-1,round(t*F)));f=f"{p}/st/{c}{k}.jpg"
                 Path(f).write_bytes(grab(g,n));L.append(f)
-            sheet(L,f"{p}/{c}.jpg",min(6,len(L)),390);print("LOOK AT",f"{p}/{c}.jpg")
+            sheet(L,f"{p}/{c}.jpg",min(5 if c=="transitions" else 6,len(L)),270 if c=="transitions" else 390);print("LOOK AT",f"{p}/{c}.jpg");
+            if c=="check":Path(f"{p}/qc-layout.json").write_text(json.dumps(I,indent=2,ensure_ascii=False))
         finally:br.close()
 
 if __name__=="__main__":main()

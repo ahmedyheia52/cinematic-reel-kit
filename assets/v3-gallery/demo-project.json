@@ -1,0 +1,136 @@
+{
+ "auto": {
+  "fps": 12,
+  "fpsFrac": "12",
+  "speech": 120,
+  "frames": 120,
+  "total": 120,
+  "tail": 0,
+  "segs": [
+   [
+    0,
+    120,
+    0
+   ]
+  ],
+  "logo": false
+ },
+ "palette": {
+  "accent": "#0D7457",
+  "light": "#E6C47F",
+  "color": "#103D30",
+  "dark": "#081713",
+  "cream": "#F4EFE4",
+  "ink": "#111B16"
+ },
+ "src": "src.mp4",
+ "scenes": [
+  {
+   "at": 0,
+   "bg": "dark",
+   "transition": {
+    "type": "hard_cut"
+   },
+   "lines": [
+    {
+     "t": "قد@0.08 تشتد@0.73",
+     "role": "small",
+     "group": 0,
+     "motion": "fade"
+    },
+    {
+     "t": "الريح@1.38",
+     "role": "accent",
+     "group": 0,
+     "motion": "focus_in"
+    }
+   ],
+   "textMotion": "focus_in",
+   "prop": "tree_storm",
+   "camera": "wide",
+   "lighting": "low_key",
+   "cameraMoves": [
+    {
+     "at": 1.38,
+     "to": "hero"
+    }
+   ]
+  },
+  {
+   "at": 3.05,
+   "bg": "dark",
+   "transition": {
+    "type": "foreground_wipe"
+   },
+   "lines": [
+    {
+     "t": "لكن@3.12 الجذور@3.77 تبقى@4.42",
+     "role": "small",
+     "group": 0,
+     "motion": "fade"
+    },
+    {
+     "t": "ثابتة@5.07",
+     "role": "accent",
+     "group": 0,
+     "motion": "fade_up"
+    }
+   ],
+   "textMotion": "fade_up",
+   "prop": "seed_grow",
+   "camera": "detail",
+   "lighting": "natural"
+  },
+  {
+   "at": 6.48,
+   "bg": "dark",
+   "transition": {
+    "type": "light_reveal"
+   },
+   "lines": [
+    {
+     "t": "وبعد@6.55 الظلام@7.2 يطلع@7.85",
+     "role": "small",
+     "group": 0,
+     "motion": "fade",
+     "slot": "bottom"
+    },
+    {
+     "t": "النور@8.5",
+     "role": "accent",
+     "group": 0,
+     "motion": "light_sweep",
+     "slot": "bottom"
+    }
+   ],
+   "textMotion": "light_sweep",
+   "prop": "sunrise_hope",
+   "camera": "hero",
+   "lighting": "hope"
+  }
+ ],
+ "quality3d": "cinematic",
+ "calm": true,
+ "editing": {
+  "version": 3,
+  "mode": "host_ai",
+  "preserveSpeech": true,
+  "audio": "voice_only",
+  "sourceTime": true
+ },
+ "cover": {
+  "at": 0,
+  "bg": "dark",
+  "lines": [
+   {
+    "t": "قد تشتد الريح",
+    "role": "accent"
+   }
+  ],
+  "prop": "tree_storm",
+  "q": 1.6
+ },
+ "device": {
+  "chat": []
+ }
+}

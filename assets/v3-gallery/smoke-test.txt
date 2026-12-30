@@ -1,0 +1,26 @@
+{"mode": "host_ai", "scenes": 13, "words": 39, "caption_words": 39, "full_source": true, "issues": []}
+seek delta dip_black 0.0 0.0
+dip_black ok
+seek delta dip_color 0.0 0.0
+dip_color ok
+seek delta foreground_wipe 0.0 0.0
+foreground_wipe ok
+seek delta hard_cut 0.0 0.0
+hard_cut ok
+seek delta light_reveal 0.0 0.0
+light_reveal ok
+seek delta match_cut 0.0 0.0
+match_cut ok
+seek delta pass_through 0.0 0.0
+pass_through ok
+seek delta slide_left 0.0071514917695473254 0.0
+slide_left ok
+seek delta slide_up 0.011330375514403293 0.0
+slide_up ok
+seek delta soft_dissolve 0.0 0.0
+soft_dissolve ok
+seek delta soft_focus 0.020021862139917697 0.0
+soft_focus ok
+seek delta zoom_blur 0.0022376543209876544 0.0
+zoom_blur ok
+PASS: 75 IDs, 12 transitions, 10 camera/5 lighting modes represented, exact transcript order, deterministic seeking

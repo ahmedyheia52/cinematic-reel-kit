@@ -31,3 +31,5 @@ merging or pushing. Do not automatically overwrite V2 files with upstream ones.
 
 حزمة المجسمات الرمزية الـ50 مدمجة بالفعل مع الـ25 القديمة في النسخة دي.
 النسخة محلية ولم تُرفع إلى GitHub. اعمل فرع جديد وراجع الاختلافات قبل الدمج.
+
+V3: local release archives are the deliverables. No remote repository push was made. The V3 update archive is relative to the full V2 release, not the original V1.

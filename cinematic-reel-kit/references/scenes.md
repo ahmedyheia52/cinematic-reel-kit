@@ -152,3 +152,6 @@ Three tones and one accent. `light` is the accent as it glows on black.
 - Earth, humility, stories: #A8431F, #FF9A57, #A03E1C, dark #0B0807
 - Drama: #B00020, #FF5468, #9C0A20
 - Business, tech: #1F4FD8, #7FA6FF, #173CA6, dark #070A12
+
+## V3 additions
+The same 75 stock prop IDs are retained. The autonomous director now adds explicit scene entrance `transition` objects, `camera`, `cameraMoves`, `lighting`, and word-intact `textMotion` (also per line). Legacy scene JSON remains supported. For the complete new workflow and schema, read [directing.md](directing.md). The assistant authors indexed editorial choices; captions and source-time ranges are compiled from the verified transcript rather than manually rewritten.
