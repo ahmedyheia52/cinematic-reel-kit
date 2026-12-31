@@ -3,12 +3,13 @@
  --bw            clean black and white                                       --denoise 0..1 temporal denoise (old tape 0.8, phone 0.2)
  --caption x,y,w,h  remove light burned-in captions inside this box (source px)   --crop x,y,w,h   use only this part of the source (px)
  --focus X       horizontal centre 0..1 when a landscape source is cropped to 9:16   --cutout   also cut the person out (only for crisp footage)
+ --only A:B      process only frames A..B-1 (finish an interrupted run; the rest of the file is still read)
  --fit           keep the source's own framing at 1080 wide instead of cropping it to 9:16 (needed by the page mode)
  --rows A,B      part of the 1080x1920 frame shown inside the card, default 60,1210     --preview    only 6 frames, writes prep.jpg
 Never use AI face restoration on real people: it invents features."""
 import argparse,os,shutil,numpy as np,cv2
 from common import *
-a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a.add_argument("--fit",action="store_true");a=a.parse_args()
+a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a.add_argument("--fit",action="store_true");a.add_argument("--only",default="");a=a.parse_args()
 p=a.p;j=load(p);A=j["auto"];f=f"{p}/{j['src']}";i=probe(f);W,H=i["w"],i["h"]
 cx,cy,cw,ch=map(int,a.crop.split(",")) if a.crop else (0,0,W,H)
 wide=cw/ch>.62 and not a.fit
@@ -17,7 +18,9 @@ fw=1080;fh=round(1080*ch/cw/2)*2;d=a.denoise;tone="zscale=t=linear:npl=100,forma
 vf=f"{tone}fps={A['fpsFrac']},"+(f"hqdn3d={2.5*d}:{2*d}:{6*d}:{6*d}," if d>0 else "")+f"crop={cw}:{ch}:{cx}:{cy}"
 if a.preview: sel="+".join(f"eq(n,{int(n)})" for n in np.linspace(.08,.92,6)*A["frames"]);vf+=f",select='{sel}'"
 v=subprocess.Popen(["ffmpeg","-v","error","-i",f,"-vf",vf,*passthrough(),"-f","rawvideo","-pix_fmt","bgr24","-"],stdout=subprocess.PIPE)
-q=f"{p}/{'prev' if a.preview else ('f' if a.fit else 'q')}";shutil.rmtree(q,ignore_errors=True);os.makedirs(q)
+q=f"{p}/{'prev' if a.preview else ('f' if a.fit else 'q')}"
+if not a.only: shutil.rmtree(q,ignore_errors=True)
+os.makedirs(q,exist_ok=True)
 if a.scan:
     P=64;L=ch+2*P;fr=np.fft.rfftfreq(L);no=np.ones_like(fr)
     for h in(1,2,3):
@@ -29,9 +32,14 @@ sess=None
 if a.cutout and not a.preview:
     import onnxruntime as ort;from PIL import Image;so=ort.SessionOptions();so.intra_op_num_threads=os.cpu_count() or 2;sess=ort.InferenceSession(f"{MODELS}/person.onnx",so,providers=["CPUExecutionProvider"]);rec=[np.zeros((1,1,1,1),np.float32)]*4;hd=[];shutil.rmtree(f"{p}/p",ignore_errors=True);os.makedirs(f"{p}/p")
 n=0
+LO,HI=(map(int,a.only.split(":")) if a.only else (0,10**9))
 while True:
     b=v.stdout.read(cw*ch*3)
     if len(b)<cw*ch*3: break
+    if not (LO<=n<HI):
+        n+=1
+        if sess: hd.append(hd[-1] if hd else (540.,500.))
+        continue
     if not a.preview and not any(s0-A['fps']<=n<=s1+A['fps']*1.5 for s0,s1,_ in A['segs']):   # only what the edit uses
         n+=1
         if sess: hd.append(hd[-1] if hd else (540.,500.))
