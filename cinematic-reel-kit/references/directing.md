@@ -63,7 +63,7 @@ Explicit transitions are scene entrance transitions. Default durations vary, con
 - `render.py PROJECT check --motion` writes `qc-layout.json` and contact sheet; `transitions` writes 5 samples per transition. Inspect every row. Fix visually, even if machine warnings are clean.
 - `preview` makes 540×960 draft MP4; `final` renders 1080×1920 and verifies exact frame count. Draft lighting may differ in shadows; final is authoritative.
 - Keep original dialogue throughout; original audio may contain background music until successfully isolated. No new music or SFX by default. Review the processed sound, especially if isolated.
-- Offline CLI: `python3 scripts/make_reel.py VIDEO PROJECT --words words.json --workers 1`. Requires setup, uses conservative footage treatment, requires a new directory. Add `--plan FILE` for a host-authored indexed plan, `--srt FILE` for supplied subtitles. Offline fallback is not a semantic AI and its contact sheets require visual review.
+- Offline CLI: `python3 scripts/make_reel.py VIDEO PROJECT --words words.json --workers auto`. Requires setup, uses conservative footage treatment, requires a new directory. Add `--plan FILE` for a host-authored indexed plan, `--srt FILE` for supplied subtitles. Offline fallback is not a semantic AI and its contact sheets require visual review.
 
 
 V7 compiler selects world variants automatically for every current stock ID. See worlds-v7.md and scenes.md. The semantic plan schema and source preservation remain unchanged.

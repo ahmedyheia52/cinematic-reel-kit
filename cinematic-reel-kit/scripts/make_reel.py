@@ -11,7 +11,7 @@ def run(*args):
     print('>',*args,flush=True)
     subprocess.run([sys.executable,str(Path(KIT)/'scripts'/args[0]),*map(str,args[1:])],check=True)
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('video');a.add_argument('project');a.add_argument('--plan');a.add_argument('--words');a.add_argument('--srt');a.add_argument('--lang',default='ar');a.add_argument('--require-two-asr',action='store_true');a.add_argument('--asr-candidate',action='append',default=[]);a.add_argument('--broll-manifest');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a.add_argument('--workers',type=int,default=1);a.add_argument('--preview',action='store_true');a.add_argument('--isolate',action='store_true');a=a.parse_args()
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('video');a.add_argument('project');a.add_argument('--plan');a.add_argument('--words');a.add_argument('--srt');a.add_argument('--lang',default='ar');a.add_argument('--require-two-asr',action='store_true');a.add_argument('--asr-candidate',action='append',default=[]);a.add_argument('--broll-manifest');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a.add_argument('--workers',default='auto');a.add_argument('--preview',action='store_true');a.add_argument('--isolate',action='store_true');a=a.parse_args()
     p=Path(a.project).resolve();v=Path(a.video).resolve()
     if p.exists() and any(p.iterdir()):sys.exit('Use a new empty project folder; existing projects are never overwritten.')
     if not v.is_file():sys.exit('Source video missing')

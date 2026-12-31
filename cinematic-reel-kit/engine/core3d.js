@@ -7,26 +7,37 @@ export const GW=1080,GH=1240;
 export const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
 export const out3=x=>1-Math.pow(1-cl(x),3),out5=x=>1-Math.pow(1-cl(x),5),io=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
 export const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
-export const R=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
-R.setSize(GW,GH,false);R.setPixelRatio(1);
+// Lazily create SwiftShader and its costly environment map only for 3D scenes.
+let renderer,env;
 export const QUALITY={mode:'cinematic',shadows:true,texture:true,rich:false};
+function applyQuality(r){
+  r.outputColorSpace=THREE.SRGBColorSpace;
+  r.toneMapping=QUALITY.mode==='classic'?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure=QUALITY.mode==='classic'?1:1.08;
+  r.shadowMap.enabled=QUALITY.shadows;r.shadowMap.type=THREE.PCFSoftShadowMap;
+}
+function getRenderer(){
+  if(!renderer){renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+    renderer.setSize(GW,GH,false);renderer.setPixelRatio(1);applyQuality(renderer);}
+  return renderer;
+}
+export const R=new Proxy({}, {get(_,key){const r=getRenderer(),v=r[key];return typeof v==='function'?v.bind(r):v;},set(_,key,value){getRenderer()[key]=value;return true;}});
 export function configure3D(mode='cinematic',style='classic_props'){
   if(!['cinematic','draft','classic'].includes(mode))throw new Error('Unknown 3D quality: '+mode);
   Object.assign(QUALITY,{mode,shadows:mode==='cinematic',texture:mode!=='classic',rich:style==='cinematic_world'&&mode!=='classic'});
-  R.outputColorSpace=THREE.SRGBColorSpace;
-  R.toneMapping=mode==='classic'?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;
-  R.toneMappingExposure=mode==='classic'?1:1.08;
-  R.shadowMap.enabled=QUALITY.shadows;R.shadowMap.type=THREE.PCFSoftShadowMap;
+  if(renderer)applyQuality(renderer);
 }
-configure3D();
-const pmrem=new THREE.PMREMGenerator(R),roomEnv=new RoomEnvironment();
-const env=pmrem.fromScene(roomEnv,.03).texture;pmrem.dispose();roomEnv.dispose?.();
+function environment(){
+  if(!env){const pmrem=new THREE.PMREMGenerator(getRenderer()),roomEnv=new RoomEnvironment();
+    env=pmrem.fromScene(roomEnv,.03).texture;pmrem.dispose();roomEnv.dispose?.();}
+  return env;
+}
 export const V=(...a)=>new THREE.Vector3(...a);
 export const mat=(c,m=.1,r=.3,x={})=>new THREE.MeshPhysicalMaterial({color:c,metalness:m,roughness:r,clearcoat:m<.5?.7:0,clearcoatRoughness:.2,...x});
 export const mesh=(g,m,p)=>{const q=new THREE.Mesh(g,m);if(p)q.position.set(...p);return q};
-export const rb=(w,h,d,r=.08)=>new RoundedBoxGeometry(w,h,d,4,Math.min(r,d/2.01));
+export const rb=(w,h,d,r=.08)=>new RoundedBoxGeometry(w,h,d,QUALITY.mode==='draft'?2:4,Math.min(r,d/2.01));
 export function stage(fov=30,z=10,envI=.9){
-  const s=new THREE.Scene(),legacy=QUALITY.mode==='classic';s.environment=env;s.environmentIntensity=legacy?envI:envI*.63;
+  const s=new THREE.Scene(),legacy=QUALITY.mode==='classic';s.environment=environment();s.environmentIntensity=legacy?envI:envI*.63;
   const c=new THREE.PerspectiveCamera(fov,GW/GH,.1,100);c.position.z=z;
   const k=new THREE.DirectionalLight(legacy?0xffffff:0xffe2b7,legacy?1.7:2.8);
   k.position.set(legacy?4:-3.8,5.5,5.2);s.add(k,k.target);
@@ -71,9 +82,9 @@ export const phase=(q,u,i=0,at=1,duration=1)=>cl(cue(q,u,i,at)/Math.max(.001,dur
 export const safeScale=x=>Math.max(.001,x);
 export const group=(parent,...children)=>{const g=new THREE.Group();children.forEach(x=>g.add(x));parent?.add(g);return g};
 export const put=(parent,g,m,x=0,y=0,z=0)=>{const a=mesh(g,m,[x,y,z]);parent?.add(a);return a};
-export const sphere=(parent,r,m,x=0,y=0,z=0)=>put(parent,new THREE.SphereGeometry(r,32,24),m,x,y,z);
+export const sphere=(parent,r,m,x=0,y=0,z=0)=>put(parent,new THREE.SphereGeometry(r,QUALITY.mode==='draft'?16:32,QUALITY.mode==='draft'?12:24),m,x,y,z);
 export const box=(parent,w,h,d,m,x=0,y=0,z=0,r=.05)=>put(parent,rb(w,h,d,r),m,x,y,z);
-export const cyl=(parent,rt,rb_,h,m,x=0,y=0,z=0,n=48)=>put(parent,new THREE.CylinderGeometry(rt,rb_,h,n),m,x,y,z);
+export const cyl=(parent,rt,rb_,h,m,x=0,y=0,z=0,n=48)=>put(parent,new THREE.CylinderGeometry(rt,rb_,h,QUALITY.mode==='draft'?Math.max(8,Math.ceil(n/2)):n),m,x,y,z);
 export function link(parent,a,b,r,m,rt=r){
   a=a.isVector3?a:V(...a);b=b.isVector3?b:V(...b);
   const d=b.clone().sub(a),p=a.clone().add(b).multiplyScalar(.5);
@@ -85,7 +96,7 @@ export function curveTube(parent,points,r,m,closed=false,segments=64){
   const o=put(parent,new THREE.TubeGeometry(path,segments,r,10,closed),m);
   return o;
 }
-export const torus=(parent,r,t,m,x=0,y=0,z=0,arc=TAU)=>put(parent,new THREE.TorusGeometry(r,t,16,64,arc),m,x,y,z);
+export const torus=(parent,r,t,m,x=0,y=0,z=0,arc=TAU)=>put(parent,new THREE.TorusGeometry(r,t,QUALITY.mode==='draft'?8:16,QUALITY.mode==='draft'?32:64,arc),m,x,y,z);
 export function sculpt(parent,shape,depth,m,x=0,y=0,z=0,bevel=.035){
   const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:32});
   g.translate(0,0,-depth/2);return put(parent,g,m,x,y,z);
@@ -179,9 +190,9 @@ function valueNoise(x,y,periodX,periodY,seed=11){
   return lerp(lerp(h(ix,iy),h(ix+1,iy),a),lerp(h(ix,iy+1),h(ix+1,iy+1),a),b);
 }
 export function surfaceMaps(kind='stone'){
-  const key=kind+(QUALITY.rich?'_v4_'+QUALITY.mode:'_v3');
+  const key=kind+(QUALITY.rich?'_v4_'+QUALITY.mode:'_v3_'+QUALITY.mode);
   if(surfaceCache.has(key))return surfaceCache.get(key);
-  const N=QUALITY.rich&&QUALITY.mode==='cinematic'?512:256,c=mk(N,N),h=mk(N,N),cg=c.getContext('2d'),hg=h.getContext('2d'),ci=cg.createImageData(N,N),hi=hg.createImageData(N,N);
+  const N=QUALITY.mode==='draft'?128:QUALITY.rich&&QUALITY.mode==='cinematic'?512:256,c=mk(N,N),h=mk(N,N),cg=c.getContext('2d'),hg=h.getContext('2d'),ci=cg.createImageData(N,N),hi=hg.createImageData(N,N);
   const rc=QUALITY.rich?mk(N,N):null,rg=rc?.getContext('2d'),ri=rg?.createImageData(N,N);
   const scales={stone:.10,earth:.14,wood:.07,bark:.15,leaf:.032,paper:.013,cloth:.035,leather:.065,metal:.026,wax:.015,skin:.014,water:.035};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){

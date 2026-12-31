@@ -63,7 +63,7 @@ def main():
     out=Path(args.output).resolve();out.mkdir(parents=True,exist_ok=True);pr=out/'project';pr.mkdir(exist_ok=True);frames=out/'frames';frames.mkdir(exist_ok=True)
     save(str(pr),project(['tree_storm'],args.duration,args.quality))
     with sync_playwright() as pw:
-        url=serve(str(pr))+'/kit/film.html';b,g=page(pw,url)
+        url=serve(str(pr))+'/kit/film.html'+('?profile=draft' if args.quality=='draft' else '');b,g=page(pw,url)
         names=g.evaluate('window.PROPS')
         selected=args.only or names
         unknown=set(selected)-set(names)
@@ -80,7 +80,7 @@ def main():
                 data=g.evaluate('(n)=>frame(n)',f)
                 dest=frames/f'{i:02d}-{name}-{k}.jpg';dest.write_bytes(base64.b64decode(data.split(',')[1]));files.append(dest)
                 with Image.open(dest) as im:
-                    if im.size!=(1080,1920):raise RuntimeError(f'{name}: bad frame size {im.size}')
+                    if im.size!=((540,960) if args.quality=='draft' else (1080,1920)):raise RuntimeError(f'{name}: bad frame size {im.size}')
             rows.append((name,files));print(f'{i+1}/{len(selected)} {name}',*(meta.get('warn') or ['ok']),flush=True)
         if args.seek_test:
             # Force an evicted scene to rebuild and ensure same input/time
