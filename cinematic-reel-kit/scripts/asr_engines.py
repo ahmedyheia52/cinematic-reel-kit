@@ -12,7 +12,10 @@ def audio_info(path):
             raise ValueError('Expected 16 kHz mono PCM WAV, normalize first')
         duration=w.getnframes()/16000
     if duration<=0:raise ValueError('Empty audio')
-    return duration,hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    h=hashlib.sha256()
+    with open(path,'rb') as src:
+        for b in iter(lambda:src.read(1024*1024),b''):h.update(b)
+    return duration,h.hexdigest()
 
 def normalize_audio(source,dest):
     """Existing a.wav is usually already normalized. Copy no source video data."""

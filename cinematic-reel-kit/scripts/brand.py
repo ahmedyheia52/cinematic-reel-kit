@@ -4,8 +4,11 @@
    python3 brand.py PROJECT_DIR --use kit.zip        load it in another project
 Run after `project.py init`. Turns any logo and colours into a palette that stays readable, then draws brand.jpg: LOOK at it.
 --chip: show the logo untouched on a small plate (brands that forbid recolouring, photo logos). --keep-inside: do not cut holes inside a badge logo."""
+from runtime_budget import limit_native_threads
+RUNTIME=limit_native_threads()
 import sys,os,glob,shutil,zipfile,argparse,re,numpy as np,cv2
 from common import *
+if RUNTIME["low_memory"]:cv2.setNumThreads(RUNTIME["cpu_threads"])
 a=argparse.ArgumentParser();a.add_argument("p");[a.add_argument("--"+k) for k in("logo","colors","font","handle","cta","corner","export","use")];[a.add_argument("--"+k,action="store_true") for k in("chip","keep-inside","calm","no-endcard")];a=a.parse_args();p=a.p
 # ---- colour maths (OKLCH) ----
 lin=lambda c:np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4);gam=lambda c:np.where(c<=.0031308,c*12.92,1.055*np.maximum(c,0)**(1/2.4)-.055)

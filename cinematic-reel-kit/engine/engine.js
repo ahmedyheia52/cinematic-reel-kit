@@ -8,17 +8,19 @@ import {SHOTS,LIGHTS,directCamera} from './editing/camera.js';
 import {MOTIONS,wordMotion} from './editing/text-motion.js';
 import {OVERLAYS,LAYOUTS,SPEAKER_SHOTS,speakerMotion,brollFrame,drawBroll,decorativeOverlay,speakerComposite,textContrast} from './editing/composition.js';
 import {renderProfile,rasterSize,surface} from './render-profiles.js';
+import {RenderLRU,memoryProfile,releaseCanvas} from './render-memory.js';
 const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
 const COLOR_V7=J.paletteMode==='auto_scene'||J.paletteMode==='brand'||J.editing?.version>=7||J.visualStyle==='cinematic_world';
 const paletteLocked=J.paletteMode==='brand'||(J.paletteMode!=='auto_scene'&&Object.keys(J.palette||{}).length>0);
-const themeFor=sc=>COLOR_V7?paletteFor(P,sc.grade||WORLD_PROFILES[resolveProp(sc.prop)]?.grade,paletteLocked):P;
+const themes=new WeakMap();
+const themeFor=sc=>{if(!COLOR_V7)return P;if(!themes.has(sc))themes.set(sc,paletteFor(P,sc.grade||WORLD_PROFILES[resolveProp(sc.prop)]?.grade,paletteLocked));return themes.get(sc);};
 const dynamicBg=sc=>COLOR_V7||!!(sc.prop||sc.footage||sc.broll);
 if(J.cover?.prop)J.cover.prop=resolveProp(J.cover.prop);
 for(const s of J.scenes||[])if(s.prop)s.prop=resolveProp(s.prop);
 const F=A.fps,TOTAL=A.total;
 if(!Number.isFinite(F)||F<=0||!Number.isInteger(TOTAL)||TOTAL<1||!Array.isArray(A.segs)||!A.segs.length||!Array.isArray(J.scenes)||!J.scenes.length)throw new Error('Invalid project.json: initialize auto and add at least one scene');
-const PROFILE=renderProfile(location.search),DRAFT=PROFILE.name!=='final';
+const PROFILE=renderProfile(location.search),DRAFT=PROFILE.name!=='final',MEMORY=memoryProfile(location.search);
 configure3D(DRAFT?'draft':J.quality3d==='classic'?'classic':'cinematic',J.visualStyle||'classic_props');
 const layer=(w,h,options)=>{const c=document.createElement('canvas');surface(c,w,h,PROFILE,options);return c;};
 window.RENDER_PROFILE=PROFILE;
@@ -63,20 +65,20 @@ function drawText(g,L,t){for(const l of L){const ex=l.off!=null?io((t-l.off)/(l.
  if(l.pc&&ex<1){const p=out5((t-Math.min(...l.ws.map(w=>w.at))+.06)/.4);if(p>0){let w=0,prev=0;O.forEach((i,k)=>{const d=Math.max(...O.slice(k).map(q=>out5((t-l.ws[q].at+.06)/.34)));w+=(end[i]-prev)*d;prev=end[i]});g.globalAlpha=1-ex;g.fillStyle=l.pc;g.beginPath();const a=x0-sg*s*.2,wd=w+s*.4*p;g.roundRect(l.rtl?a-wd:a,l.y-l.up,wd,l.up+l.dn,s*.12);g.fill();g.globalAlpha=1}}
  l.ws.forEach((w,i)=>{const m=l.ms[i],a=wordMotion(l.motion,t,w.at,l.k>700,!!l.pc);if(a.alpha>0){g.save();g.direction=AR.test(w.t)||(l.rtl&&!LAT.test(w.t))?'rtl':'ltr';g.globalAlpha=a.alpha*(1-ex);const bl=a.blur+ex*(l.motion==='classic'?18:4);if(bl>.4)g.filter=`blur(${bl}px)`;g.translate(mid[i]+a.x,l.y+a.y-ex*(l.motion==='classic'?60:12));g.scale(a.scale,a.scale);if(l.glow&&bl<=.4){g.shadowColor=l.glow;g.shadowBlur=34*a.glow}if(a.reveal<1){g.beginPath();g.rect(l.rtl?m/2-(m+12)*a.reveal:-m/2-6,-l.up-10,(m+12)*a.reveal,l.up+l.dn+20);g.clip();}g.fillStyle=l.c;g.fillText(w.t,0,0);if(l.strike!=null){const q=out5((t-l.strike)/.35),W2=m+28;g.shadowBlur=0;g.fillStyle=P.accentText;g.fillRect(l.rtl?W2/2-W2*q:-W2/2,-s*.34,W2*q,s*.085)}g.restore()}});g.restore()}}
 /* ---- backgrounds ---- */
-const noise=[0,1,2,3].map(index=>{const n=mk(540,960),q=n.getContext('2d'),d=q.createImageData(540,960);let seed=7919+index*1777;for(let i=0;i<d.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0);return n}),BG={};
-function bg(g,m,p=P){const cache=m+':'+p[m]+':'+p.accent+':'+p.light;if(!BG[cache]){const b=layer(W,H),q=b.getContext('2d');q.fillStyle=p[m];q.fillRect(0,0,W,H);const r=q.createRadialGradient(540,m=='dark'?1050:820,80,540,960,1250);if(m=='dark'){r.addColorStop(0,ra(p.accent,.36));r.addColorStop(.5,ra(p.accent,.13));r.addColorStop(1,'rgba(0,0,0,.6)')}else{r.addColorStop(0,m=='color'?ra(p.light,.28):'rgba(255,255,255,.35)');r.addColorStop(.55,'rgba(255,255,255,0)');r.addColorStop(1,m=='color'?'rgba(0,0,0,.28)':'rgba(120,95,50,.28)')}q.fillStyle=r;q.fillRect(0,0,W,H);BG[cache]=b}g.drawImage(BG[cache],0,0,W,H)}
+const noise=[0,1,2,3].map(index=>{const n=mk(540,960),q=n.getContext('2d'),d=q.createImageData(540,960);let seed=7919+index*1777;for(let i=0;i<d.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0);return n}),BG=new RenderLRU(MEMORY.backgrounds,releaseCanvas);
+function bg(g,m,p=P){const cache=m+':'+p[m]+':'+p.accent+':'+p.light;if(!BG.has(cache)){const b=layer(W,H),q=b.getContext('2d');q.fillStyle=p[m];q.fillRect(0,0,W,H);const r=q.createRadialGradient(540,m=='dark'?1050:820,80,540,960,1250);if(m=='dark'){r.addColorStop(0,ra(p.accent,.36));r.addColorStop(.5,ra(p.accent,.13));r.addColorStop(1,'rgba(0,0,0,.6)')}else{r.addColorStop(0,m=='color'?ra(p.light,.28):'rgba(255,255,255,.35)');r.addColorStop(.55,'rgba(255,255,255,0)');r.addColorStop(1,m=='color'?'rgba(0,0,0,.28)':'rgba(120,95,50,.28)')}q.fillStyle=r;q.fillRect(0,0,W,H);BG.set(cache,b)}g.drawImage(BG.get(cache),0,0,W,H)}
 function beam(g,t,y1,a){g.save();g.globalCompositeOperation='screen';const[r,q,b]=rgb(P.light).map(v=>Math.round(v*.45+140));for(let i=0;i<5;i++){const x=540+(i-2)*26,s=60+i*13,z=g.createLinearGradient(0,-50,0,y1);z.addColorStop(0,`rgba(${r},${q},${b},${a*(.13+.03*Math.sin(t*2+i*2))})`);z.addColorStop(1,`rgba(${r},${q},${b},0)`);g.fillStyle=z;g.beginPath();g.moveTo(x-14,-50);g.lineTo(x+14,-50);g.lineTo(x+(i-2)*90+s*2.4,y1);g.lineTo(x+(i-2)*90-s*2.4,y1);g.fill()}g.restore()}
 function halo(g,y,r,a){if(a<=.01)return;g.save();g.globalCompositeOperation='screen';const q=g.createRadialGradient(540,y,10,540,y,r),c=rgb(P.light).map(v=>Math.round(v*.6+100));q.addColorStop(0,`rgba(${c},${a})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(0,0,W,H);g.restore()}
 /* ---- footage ---- */
-const pc=new Map();async function load(d,n){n=Math.max(0,Math.min(A.frames-1,Math.round(n)));const k=d+n;if(!pc.has(k)){pc.set(k,await im(`/${d}/${n}.${d=='p'?'webp':'jpg'}`));if(pc.size>8){const o=pc.keys().next().value;pc.get(o).close();pc.delete(o)}}}
+const pc=new RenderLRU(MEMORY.footage,b=>b.close());async function load(d,n){n=Math.max(0,Math.min(A.frames-1,Math.round(n)));const k=d+n;if(!pc.has(k)){pc.set(k,await im(`/${d}/${n}.${d=='p'?'webp':'jpg'}`));}}
 const get=(d,n)=>pc.get(d+Math.max(0,Math.min(A.frames-1,Math.round(n))));
-const BC=new Map(),BA=J.brollAssets||{};
+const BC=new RenderLRU(MEMORY.broll,b=>b.close()),BA=J.brollAssets||{};
 const bn=(s,t)=>brollFrame(BA[s.broll],t,s._t);
 const bk=(s,t)=>s.broll+'/'+bn(s,t);
 async function loadBroll(s,t){
   if(!s.broll||!BA[s.broll]||!(/^[a-z][a-z0-9_-]{0,47}$/).test(s.broll))return;
   const key=bk(s,t);
-  if(!BC.has(key)){BC.set(key,await im('/broll/'+key+'.jpg'));if(BC.size>6){const old=BC.keys().next().value;BC.get(old).close();BC.delete(old);}}
+  if(!BC.has(key)){BC.set(key,await im('/broll/'+key+'.jpg'));}
 }
 let HD=null;if(J.scenes.some(s=>s.footage=='cutout'))HD=await(await fetch('/head.json')).json();
 /* The picture moves in a little on the scene's key word, like a cameraman reacting to it. */
@@ -104,7 +106,7 @@ function worldComposite(g,st,lay,source){
   const v=g.createRadialGradient(540,940,650,540,940,1200);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');g.fillStyle=v;g.fillRect(0,0,W,H);g.restore();
 }
 
-const ST=new Map(),MAX_ACTIVE_PROPS=4,propCanvas=layer(GW,GH),propCtx=propCanvas.getContext('2d');
+const ST=new Map(),MAX_ACTIVE_PROPS=customLoaded?4:MEMORY.props;let propCanvas,propCtx;
 // Sample the real geometry envelope once, across the authored shot. Stable
 // framing (not frame-by-frame zoom) preserves composition and keeps text safe.
 function boundsAt(st){
@@ -141,7 +143,7 @@ function frameEnvelope(d,st,sc,o){
 }
 function disposeProp(st){
   const geos=new Set(),mats=new Set(),textures=new Set();
-  st.s.traverse(m=>{if(m.geometry)geos.add(m.geometry);for(const a of[].concat(m.material||[]))if(a){mats.add(a);for(const t of Object.values(a))if(t?.isTexture&&!t.userData?.reelShared&&t!==st.s.environment)textures.add(t);}if(m.isLight&&m.shadow?.map)m.shadow.map.dispose();});
+  st.s.traverse(m=>{if(m.geometry)geos.add(m.geometry);for(const a of[].concat(m.material||[]))if(a){mats.add(a);for(const t of Object.values(a))if(t?.isTexture&&!t.userData?.reelShared&&t!==st.s.environment)textures.add(t);}if(m.isInstancedMesh)m.dispose();if(m.isLight&&m.shadow?.map)m.shadow.dispose();});
   geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());R.renderLists.dispose();
 }
 function getProp(d,sc,i,o){
@@ -168,7 +170,7 @@ function prop(g,sc,i,t,u,lay){
     source=R.domElement;
     if(boundary){const c=mk(w,h);c.getContext('2d').drawImage(source,0,0);
       boundaryRasters.set(key,{canvas:c,shake:st.shake});
-      while(boundaryRasters.size>2)boundaryRasters.delete(boundaryRasters.keys().next().value);
+      while(boundaryRasters.size>2){const old=boundaryRasters.keys().next().value;releaseCanvas(boundaryRasters.get(old).canvas);boundaryRasters.delete(old);}
     }
   }
   if(d.world){worldComposite(g,st,lay,source);return;}
@@ -185,6 +187,7 @@ function prop(g,sc,i,t,u,lay){
   if(sc.bg==='dark'){const a=d.halo?d.halo(u,q,o):0;halo(g,mid,600*Math.min(1.3,k),a);if(sc.beam)beam(g,t,y1,.33+a);}
   // Fade only at the text keep-out band; the whole prop stays visible at its
   // authored size. Legacy masked designs retain their previous side fade.
+  if(!propCanvas){propCanvas=layer(GW,GH);propCtx=propCanvas.getContext('2d');}
   const z=propCtx,fy=v=>cl((v-y)/(k*GH)),fd=30/k/GH;z.globalCompositeOperation='copy';z.drawImage(source,0,0,GW,GH);z.globalCompositeOperation='destination-in';
   const a0=fy(y0),a1=fy(y1),top=cl(a0+fd,a0,a1),bot=cl(a1-(d.mask===1?.14:fd),top,a1);
   let r=z.createLinearGradient(0,0,0,GH);
@@ -222,7 +225,12 @@ function overlay(g,s,t){if(s.outro)return;g.save();
  if(COLOR_V7&&dynamicBg(s))captionScrim(g,s._l.L,captionStyle(themeFor(s),s.bg,'normal',null,null,true),H,W);
  const right=J.logoCorner=='right',ly=SAFE?84:62;if(LG&&J.cornerLogo!==false){const l=s.bg=='cream'?LG.l:s.bg=='color'?LG.c:LG.d,h0=J.logoH||124,k=Math.min(h0/l.height,300/l.width),w=k*l.width,h=k*l.height;g.imageSmoothingQuality='high';g.drawImage(l,right?W-58-w:58,ly+(h0-h)/2,w,h)}
  if(J.source){g.direction='ltr';g.font='600 26px Cairo';g.fillStyle=s.bg=='cream'||(s.bg=='color'&&P.colorText==P.ink)?'rgba(11,10,8,.7)':'rgba(255,255,255,.78)';if(SAFE){g.textAlign=right?'right':'left';if(s.bg=='dark'){g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8}g.fillText(J.source,right?W-62:62,LG?ly+(J.logoH||124)+40:ly+40);g.shadowBlur=0}else{g.textAlign='center';g.fillText(J.source,540,1880)}}drawText(g,s._l.L,t);g.restore()}
-const a1=layer(W,H,{willReadFrequently:true}),b1=layer(W,H,{willReadFrequently:true}),ag=a1.getContext('2d'),bgx=b1.getContext('2d'),mx=layer(W,H,{willReadFrequently:true}),mg=mx.getContext('2d'),PRE=.16,POST=.26;
+let a1,b1,ag,bgx,mx,mg;
+const PRE=.16,POST=.26;
+function transitionBuffers(legacy){
+  if(!a1){a1=layer(W,H,{willReadFrequently:true});b1=layer(W,H,{willReadFrequently:true});ag=a1.getContext('2d');bgx=b1.getContext('2d');}
+  if(legacy&&!mx){mx=layer(W,H,{willReadFrequently:true});mg=mx.getContext('2d');}
+}
 /* cover image: a still with its own words, "cover": {"at": 12.3, "bg":"dark", "footage":"full", "lines":[...]} */
 window.cover=async()=>{const c={bg:'dark',tr:'u',lines:[],...J.cover,cover:1,punch:false,_q:J.cover.q??1.6};c._t=0;c._l=layout(c);if(ST.has('cover')){disposeProp(ST.get('cover'));ST.delete('cover');}for(const l of c._l.L){l.off=null;for(const w of l.ws)w.at=-9}const t=J.cover.u??2.5,keep=SC.length;SC.push(c);const d=DIR[c.footage],n=(c.at||0)*F;if(d)await load(d,n);if(c.broll)await loadBroll(c,t);c._n=n;X.save();scene(X,keep,t);X.restore();SC.pop();return{u:cv.toDataURL('image/jpeg',.95),warn:c._l.warn}};
 window.TRANSITIONS=TRANSITIONS;window.SHOTS=SHOTS;window.MOTIONS=MOTIONS;window.TOTAL=TOTAL;window.PROPS=Object.keys(PROPS);window.WORLD_PROPS=Object.keys(WORLD_PROPS);window.WORLD_PROFILES=WORLD_PROFILES;window.STORY_SCENES=STORY_SCENES;window.STORY_CUES=STORY_CUES;
@@ -244,9 +252,11 @@ window.frame=async n=>{const t=n/F;let i=SC.findLastIndex(s=>t>=s._t);if(i<0)i=0
   const localT=edit?(k===from?Math.min(t,SC[k]._e-1/F):Math.max(t,SC[k]._t)):t;
   if(SC[k].broll)await loadBroll(SC[k],localT);
  }
+ if(from>=0)transitionBuffers(!edit);
  X.save();X.globalAlpha=1;if(from<0)scene(X,to,t);else if(edit){scene(ag,from,Math.min(t,SC[from]._e-1/F),true,t);scene(bgx,to,Math.max(t,SC[to]._t),true,t);composite(X,a1,b1,W,H,edit.p,edit.spec,themeFor(SC[to]).light);overlay(X,SC[i],t);}else{scene(ag,from,t);scene(bgx,to,t);const s=SC[to],q=x=>io((x-s._t+PRE)/(PRE+POST)),M=s.tr==='f'?2:12,dt=.022;const gap=Math.abs(q(t+dt*.8)-q(t-dt*.8))/(M-1)*(s.tr=='l'?W:H),sq=Math.max(1,gap);let a2=a1,b2=b1;
   if(s.tr!=='z'&&s.tr!=='f'&&sq>1.5){const f=c=>{const v=s.tr=='u',m=mk(...rasterSize(v?W:Math.ceil(W/sq),v?Math.ceil(H/sq):H,PROFILE)),z=m.getContext('2d');z.imageSmoothingQuality='high';z.drawImage(c,0,0,m.width,m.height);return m};a2=f(a1);b2=f(b1)}X.fillStyle='#000';X.fillRect(0,0,W,H);X.imageSmoothingQuality='high';
   for(let k=0;k<M;k++){const p=q(t+(k/(M-1)-.5)*dt*1.6);X.globalAlpha=1/(k+1);if(s.tr==='f'){mg.globalAlpha=1;mg.drawImage(a1,0,0,W,H);mg.globalAlpha=p;mg.drawImage(b1,0,0,W,H);X.drawImage(mx,0,0,W,H);}else if(s.tr=='z'){mg.globalAlpha=1;const z1=1+p*1.1,zz=1.5-.5*p;mg.drawImage(a1,540-540*z1,960-960*z1,W*z1,H*z1);mg.globalAlpha=cl((p-.35)/.3);mg.drawImage(b1,540-540*zz,960-960*zz,W*zz,H*zz);X.drawImage(mx,0,0,W,H)}else if(s.tr=='l'){X.drawImage(a2,p*W,0,W+1,H);X.drawImage(b2,(p-1)*W,0,W+1,H)}else{X.drawImage(a2,0,-p*H,W,H+1);X.drawImage(b2,0,(1-p)*H,W,H+1)}}}
  X.globalAlpha=.055;X.globalCompositeOperation='overlay';X.drawImage(noise[n%4],0,0,W,H);X.restore();return cv.toDataURL('image/jpeg',PROFILE.jpeg)};
 window.frames=async ns=>{const result=[];for(const n of ns)result.push(await window.frame(n));return result;};
+window.RENDER_MEMORY=()=>({profile:MEMORY,footage:pc.size,broll:BC.size,backgrounds:BG.size,activeProps:ST.size,transitionBuffers:!!a1,propBuffer:!!propCanvas});
 window.READY=1;

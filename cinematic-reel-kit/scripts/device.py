@@ -2,8 +2,11 @@
 python3 device.py plate PHOTO SPEC.json OUT_DIR     prepare a photo once. python3 device.py PROJECT still 3 20 [--plate DIR]   python3 device.py PROJECT final OUT.mp4 [--plate DIR]
 SPEC.json, all in photo pixels: {"screen":[[x,y] TL,TR,BR,BL], "width":visible photo width, "notch":[polygon] or null, "cover":[[polygon],...] private things to hide, "keep":[[polygon],...] things that stay in true colour, "radius":30, "extendTop":1000,"extendBottom":460,"zoom":[0.735,0.795],"screenY":850,"left":0}
 Default plate: assets/laptop (landscape screen 1860x1200)."""
+from runtime_budget import limit_native_threads
+RUNTIME=limit_native_threads()
 import sys,os,subprocess,numpy as np,cv2
 from common import *
+if RUNTIME["low_memory"]:cv2.setNumThreads(RUNTIME["cpu_threads"])
 UW,UH,W,H=1860,1200,1080,1920
 def plate(ph,sp,o):
     os.makedirs(o,exist_ok=True);from PIL import Image,ImageOps
@@ -50,7 +53,12 @@ def main():
             open(S,"w").write(str(os.path.getmtime(f"{p}/reel.mp4")))
     if c in("still","final") and not (j.get("device") or {}).get("chat"): print("!! device.chat is empty: a third of the laptop screen will be blank. Fill it, see references/device.md")
     if c=="final":
-        h=N//2;P=[subprocess.Popen([sys.executable,__file__,p,"_part",str(a),str(b),f"{p}/m{k}.mp4","--plate",d]) for k,(a,b) in enumerate(((0,h),(h,N)))];assert all(x.wait()==0 for x in P);open(f"{p}/m.txt","w").write("file m0.mp4\nfile m1.mp4\n");sh(["ffmpeg","-v","error","-y","-f","concat","-i",f"{p}/m.txt","-i",f"{p}/mix.wav","-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",v[2]]);print("DONE",v[2],"frames",out(["ffprobe","-v","error","-count_packets","-select_streams","v","-show_entries","stream=nb_read_packets","-of","csv=p=0",v[2]]),"expected",N);return
+        h=N//2;commands=[[sys.executable,__file__,p,"_part",str(a),str(b),f"{p}/m{k}.mp4","--plate",d] for k,(a,b) in enumerate(((0,h),(h,N)))];
+        if RUNTIME["low_memory"]:
+            for command in commands:subprocess.run(command,check=True)
+        else:
+            P=[subprocess.Popen(command) for command in commands];assert all(x.wait()==0 for x in P)
+        open(f"{p}/m.txt","w").write("file m0.mp4\nfile m1.mp4\n");sh(["ffmpeg","-v","error","-y","-f","concat","-i",f"{p}/m.txt","-i",f"{p}/mix.wav","-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",v[2]]);print("DONE",v[2],"frames",out(["ffprobe","-v","error","-count_packets","-select_streams","v","-show_entries","stream=nb_read_packets","-of","csv=p=0",v[2]]),"expected",N);return
     from playwright.sync_api import sync_playwright
     C=Comp(d,p,j)
     with sync_playwright() as pw:

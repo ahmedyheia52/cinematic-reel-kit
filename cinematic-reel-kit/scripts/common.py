@@ -1,8 +1,15 @@
 """Shared paths and helpers. The speech model lives in $REELKIT (default ~/.reelkit), everything else inside the skill; every video gets its own project folder."""
 import os,json,subprocess,shutil,threading,http.server,functools,base64,urllib.parse
+from runtime_budget import limit_native_threads,policy,ffmpeg_threads
+RUNTIME=limit_native_threads()
 from fractions import Fraction
 KIT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));HOME=os.environ.get("REELKIT",os.path.expanduser("~/.reelkit"));MODELS=f"{KIT}/models";LIB=f"{KIT}/vendor";WHISPER=f"{HOME}/whisper-small";BIN=f"{HOME}/bin";os.environ["PATH"]+=os.pathsep+BIN
-def sh(c,**k): return subprocess.run(c,shell=isinstance(c,str),check=True,**k)
+def bounded_cmd(c):
+    if isinstance(c,(list,tuple)) and c and os.path.basename(str(c[0]))=='ffmpeg' and RUNTIME['low_memory']:
+        # Decoder threads before input, output encoder thread cap before output.
+        return [c[0],*ffmpeg_threads(),*c[1:-1],'-threads','1',c[-1]]
+    return c
+def sh(c,**k): return subprocess.run(bounded_cmd(c),shell=isinstance(c,str),check=True,**k)
 def out(c): return subprocess.run(c,shell=isinstance(c,str),capture_output=True,text=True).stdout.strip()
 def passthrough():   # the option was renamed in ffmpeg 5.1
     return ["-fps_mode","passthrough"] if "fps_mode" in out("ffmpeg -hide_banner -h full 2>/dev/null | grep -m1 fps_mode") else ["-vsync","0"]
@@ -56,15 +63,20 @@ def launch(pw,require_webgl=True):
     if os.path.exists(f"{BIN}/libEGL.so") or os.path.exists(f"{BIN}/lib"): os.environ["LD_LIBRARY_PATH"]=f"{BIN}:{BIN}/lib:"+os.environ.get("LD_LIBRARY_PATH","")
     errors=[]
     for executable in chrome_candidates():
+        b=None
         try:
-            b=pw.chromium.launch(executable_path=executable,timeout=25000,args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist","--no-sandbox","--disable-dev-shm-usage"])
+            b=pw.chromium.launch(executable_path=executable,timeout=25000,args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist","--no-sandbox","--disable-dev-shm-usage",*(["--renderer-process-limit=1","--disable-background-networking","--disable-extensions"] if RUNTIME['low_memory'] else [])])
             if not require_webgl:return b
             p=b.new_page()
             try: ok=p.evaluate("!!document.createElement('canvas').getContext('webgl2')")
             finally: p.close()
             if ok: return b
             b.close();errors.append(f"{executable}: no WebGL2")
-        except Exception as e: errors.append(f"{executable or 'Playwright'}: {str(e).splitlines()[0]}")
+        except Exception as e:
+            if b:
+                try:b.close()
+                except Exception:pass
+            errors.append(f"{executable or 'Playwright'}: {str(e).splitlines()[0]}")
     raise RuntimeError("No WebGL2 browser available. Run setup.py or set REELKIT_CHROME. "+"; ".join(errors))
 def page(pw,url,w=1080,h=1920,require_webgl=True):
     b=launch(pw,require_webgl);g=b.new_page(viewport=dict(width=w,height=h));errors=[]
@@ -83,7 +95,17 @@ def page(pw,url,w=1080,h=1920,require_webgl=True):
         b.close();raise
 def grab(g,n): return base64.b64decode(g.evaluate(f"frame({n})").split(",",1)[1])
 def sheet(files,dst,cols,w):
+    """Decode and resize one source at a time, never retain a stack of full frames."""
     from PIL import Image
-    I=[(lambda x:Image.alpha_composite(Image.new("RGBA",x.size,(15,120,78,255)),x).convert("RGB") if x.mode=="RGBA" else x.convert("RGB"))(Image.open(f)) for f in files];h=round(I[0].height*w/I[0].width);S=Image.new("RGB",(cols*(w+6),-(-len(I)//cols)*(h+6)),"white")
-    for i,x in enumerate(I): S.paste(x.resize((w,h)),(i%cols*(w+6)+3,i//cols*(h+6)+3))
-    S.save(dst,quality=88)
+    if not files:raise ValueError('No frames for contact sheet')
+    with Image.open(files[0]) as first:h=round(first.height*w/first.width)
+    with Image.new("RGB",(cols*(w+6),-(-len(files)//cols)*(h+6)),"white") as S:
+        for i,x in enumerate(files):
+            with Image.open(x) as im:
+                if im.mode=="RGBA":
+                    with Image.new("RGBA",im.size,(15,120,78,255)) as back:
+                        with Image.alpha_composite(back,im) as merged: rgb=merged.convert("RGB")
+                else:rgb=im.convert("RGB")
+                with rgb:
+                    with rgb.resize((w,h)) as thumb:S.paste(thumb,(i%cols*(w+6)+3,i//cols*(h+6)+3))
+        S.save(dst,quality=88)

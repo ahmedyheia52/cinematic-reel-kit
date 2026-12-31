@@ -1,5 +1,7 @@
 """Audio. python3 voice.py PROJECT_DIR [--isolate] [--sfx] [--music]
 Builds mix.wav from the edit list. --isolate removes background music (keeps voice only). --sfx adds whooshes and pops. --music adds a soft synthetic bed (never for religious or solemn clips)."""
+from runtime_budget import limit_native_threads
+RUNTIME=limit_native_threads()
 import sys,wave,os,numpy as np
 from common import *
 p=sys.argv[1];O=sys.argv[2:];j=load(p);v3=j.get("editing",{}).get("version",0)>=3;A=j["auto"];F=A["fps"];SR=48000;f=f"{p}/{j['src']}"
@@ -10,7 +12,7 @@ def wr(n,a,r):
 V=f"{p}/voice_full.wav"
 if "--isolate" in O:
     import sherpa_onnx as s
-    sh(["ffmpeg","-v","error","-y","-i",f,"-ar",str(SR),"-ac","1",f"{p}/s48.wav"]);x=rd(f"{p}/s48.wav")[0];S=s.OfflineSpeechDenoiser(s.OfflineSpeechDenoiserConfig(model=s.OfflineSpeechDenoiserModelConfig(num_threads=os.cpu_count() or 2,dpdfnet=s.OfflineSpeechDenoiserDpdfNetModelConfig(model=f"{MODELS}/voice.onnx"))));n=len(x);C=40*SR;P=2*SR;acc=np.zeros(n,np.float32);W=np.zeros(n,np.float32)
+    sh(["ffmpeg","-v","error","-y","-i",f,"-ar",str(SR),"-ac","1",f"{p}/s48.wav"]);x=rd(f"{p}/s48.wav")[0];S=s.OfflineSpeechDenoiser(s.OfflineSpeechDenoiserConfig(model=s.OfflineSpeechDenoiserModelConfig(num_threads=RUNTIME["cpu_threads"],dpdfnet=s.OfflineSpeechDenoiserDpdfNetModelConfig(model=f"{MODELS}/voice.onnx"))));n=len(x);C=40*SR;P=2*SR;acc=np.zeros(n,np.float32);W=np.zeros(n,np.float32)
     for a in range(0,n,C):   # in chunks, so long clips do not run out of memory
         u,b=max(0,a-P),min(n,a+C+P);d=np.array(S.run(np.ascontiguousarray(x[u:b]),SR).samples,np.float32);d=np.pad(d,(0,max(0,b-u-len(d))))[:b-u];w=np.ones(b-u,np.float32);r=SR
         if u>0: w[:r]=0;w[r:2*r]=np.linspace(0,1,r)

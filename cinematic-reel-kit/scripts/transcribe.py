@@ -11,7 +11,8 @@ Usage:
 from __future__ import annotations
 import argparse, os, sys, json, math, re, wave, hashlib, tempfile, shutil
 from pathlib import Path
-from common import HOME, WHISPER
+from common import HOME, WHISPER, RUNTIME
+from asr_runtime import run_isolated
 from asr_consensus import digest,key,aligned,reconcile,review_windows,rewrite_exact,sanitize,apply_audio_review
 from asr_engines import audio_info,normalize_audio,whisper_words,vosk_words,import_words,attempt
 
@@ -112,13 +113,14 @@ def main():
     a.add_argument('--vosk-model',default=os.environ.get('REELKIT_VOSK_MODEL'))
     a.add_argument('--import-candidate',action='append',default=[]);a.add_argument('--review-only',action='store_true',help='reconcile saved current-audio engine outputs with new imported candidates')
     a.add_argument('--require-two',action='store_true',help='exit nonzero if fewer than two actual independent families succeeded')
-    a.add_argument('--threads',type=int,default=min(4,os.cpu_count() or 2));a.add_argument('--legacy',action='store_true',help='opt in to V4 single-model/forced-alignment behavior')
+    a.add_argument('--fresh-asr',action='store_true',help='ignore exact-input cached candidates');a.add_argument('--threads',type=int,default=RUNTIME['cpu_threads']);a.add_argument('--legacy',action='store_true',help='opt in to V4 single-model/forced-alignment behavior')
     args=a.parse_args();p=Path(args.p).resolve()
     if args.legacy:
         import subprocess
         return subprocess.run([sys.executable,str(Path(__file__).with_name('transcribe_legacy.py')),*[x for x in sys.argv[1:] if x!='--legacy']]).returncode
     if sum(bool(x) for x in (args.text,args.srt,args.review_plan,args.review_only))>1:a.error('Choose one transcript review mode')
     if args.threads<1:a.error('--threads must be positive')
+    if RUNTIME['low_memory']:args.threads=min(args.threads,RUNTIME['cpu_threads'])
     source_mode=args.file=='a.wav';src=source_path(p,args.file)
     if not src.is_file():raise FileNotFoundError(f'Audio missing: {src}')
     out=p/'asr'/('source' if source_mode else 'check-'+hashlib.sha256(str(src.resolve()).encode()).hexdigest()[:10]);out.mkdir(parents=True,exist_ok=True)
@@ -176,13 +178,12 @@ def main():
         # as the first-pass transcription. Its second pass is NOT independent.
         for engine in requested:
             print('Transcribing:',engine,flush=True)
-            if engine=='whisper':
-                r=attempt(engine,'whisper',Path(args.whisper_model).name,'primary',audio_duration,lambda:whisper_words(path,args.whisper_model,args.lang,hint=args.hint,threads=args.threads))
-            elif engine=='vosk':
-                r=attempt(engine,'vosk',vosk_model.name,'independent',audio_duration,lambda:vosk_words(path,vosk_model))
-            else:
-                r=attempt(engine,'whisper',review_model.name,'review_no_vad',audio_duration,lambda:whisper_words(path,review_model,args.lang,variant='review',threads=args.threads))
-            results.append(clip_result_words(r,duration));print(' ',r['status'],len(r['words']),r.get('error',''),flush=True)
+            model=vosk_model if engine=='vosk' else review_model if engine=='whisper-review' else Path(args.whisper_model)
+            q={'engine':engine,'model':str(model.resolve()),'path':str(path.resolve()),'lang':args.lang,
+               'hint':args.hint if engine=='whisper' else None,'duration':audio_duration,'threads':args.threads}
+            r=run_isolated(q,out,audio_hash,fresh=args.fresh_asr)
+            results.append(clip_result_words(r,duration))
+            print(' ',r['status'],len(r['words']),'(cached)' if r.get('cache_hit') else '',r.get('error',''),flush=True)
     for f in args.import_candidate:
         r=clip_result_words(import_words(f,audio_hash,audio_duration),duration)
         results=[x for x in results if x['id']!=r['id']]+[r]

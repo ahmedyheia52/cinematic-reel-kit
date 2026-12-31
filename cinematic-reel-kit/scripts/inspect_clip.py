@@ -1,7 +1,10 @@
 """STEP 1. Look before designing.  python3 inspect_clip.py VIDEO PROJECT_DIR
 Creates PROJECT_DIR with src, sheet.jpg (whole clip), face.png (one full-size frame) and prints format, darkness, scan lines, cuts, loudness map."""
+from runtime_budget import limit_native_threads
+RUNTIME=limit_native_threads()
 import sys,os,shutil,numpy as np,cv2
 from common import *
+if RUNTIME["low_memory"]:cv2.setNumThreads(RUNTIME["cpu_threads"])
 f,p=sys.argv[1:3];os.makedirs(p,exist_ok=True);dst=f"{p}/src"+os.path.splitext(f)[1].lower()
 if os.path.abspath(f)!=os.path.abspath(dst): shutil.copy(f,dst)
 i=probe(dst);print("FORMAT",i);D=i["dur"]

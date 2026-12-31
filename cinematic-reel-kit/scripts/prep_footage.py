@@ -5,8 +5,11 @@
  --focus X       horizontal centre 0..1 when a landscape source is cropped to 9:16   --cutout   also cut the person out (only for crisp footage)
  --rows A,B      part of the 1080x1920 frame shown inside the card, default 60,1210     --preview    only 6 frames, writes prep.jpg
 Never use AI face restoration on real people: it invents features."""
+from runtime_budget import limit_native_threads
+RUNTIME=limit_native_threads()
 import argparse,os,shutil,numpy as np,cv2
 from common import *
+if RUNTIME["low_memory"]:cv2.setNumThreads(RUNTIME["cpu_threads"])
 a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a=a.parse_args()
 p=a.p;j=load(p);A=j["auto"];f=f"{p}/{j['src']}";i=probe(f);W,H=i["w"],i["h"]
 cx,cy,cw,ch=map(int,a.crop.split(",")) if a.crop else (0,0,W,H)
@@ -15,7 +18,7 @@ if wide and not a.crop: nw=int(ch*9/16)//2*2;cx=int(np.clip(a.focus*W-nw/2,0,W-n
 fw=1080;fh=round(1080*ch/cw/2)*2;d=a.denoise;tone="zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p," if i["hdr"] else ""
 vf=f"{tone}fps={A['fpsFrac']},"+(f"hqdn3d={2.5*d}:{2*d}:{6*d}:{6*d}," if d>0 else "")+f"crop={cw}:{ch}:{cx}:{cy}"
 if a.preview: sel="+".join(f"eq(n,{int(n)})" for n in np.linspace(.08,.92,6)*A["frames"]);vf+=f",select='{sel}'"
-v=subprocess.Popen(["ffmpeg","-v","error","-i",f,"-vf",vf,*passthrough(),"-f","rawvideo","-pix_fmt","bgr24","-"],stdout=subprocess.PIPE)
+v=subprocess.Popen(bounded_cmd(["ffmpeg","-v","error","-i",f,"-vf",vf,*passthrough(),"-f","rawvideo","-pix_fmt","bgr24","-"]),stdout=subprocess.PIPE)
 q=f"{p}/{'prev' if a.preview else 'q'}";shutil.rmtree(q,ignore_errors=True);os.makedirs(q)
 if a.scan:
     P=64;L=ch+2*P;fr=np.fft.rfftfreq(L);no=np.ones_like(fr)
@@ -26,7 +29,7 @@ x=np.arange(256)/255.;l=a.lift;lut=np.clip(np.interp(x,[0,.06,.18,.35,.55,.75,1]
 if a.caption: qx,qy,qw,qh=map(int,a.caption.split(","));qx-=cx;qy-=cy
 sess=None
 if a.cutout and not a.preview:
-    import onnxruntime as ort;from PIL import Image;so=ort.SessionOptions();so.intra_op_num_threads=os.cpu_count() or 2;sess=ort.InferenceSession(f"{MODELS}/person.onnx",so,providers=["CPUExecutionProvider"]);rec=[np.zeros((1,1,1,1),np.float32)]*4;hd=[];shutil.rmtree(f"{p}/p",ignore_errors=True);os.makedirs(f"{p}/p")
+    import onnxruntime as ort;from PIL import Image;so=ort.SessionOptions();so.intra_op_num_threads=RUNTIME["cpu_threads"];so.inter_op_num_threads=1;sess=ort.InferenceSession(f"{MODELS}/person.onnx",so,providers=["CPUExecutionProvider"]);rec=[np.zeros((1,1,1,1),np.float32)]*4;hd=[];shutil.rmtree(f"{p}/p",ignore_errors=True);os.makedirs(f"{p}/p")
 n=0
 while True:
     b=v.stdout.read(cw*ch*3)
@@ -62,6 +65,8 @@ while True:
         else: hd.append(hd[-1] if hd else (540.,500.))
         Y3=cv2.cvtColor(F,cv2.COLOR_BGR2GRAY) if j.get("cutoutBW",True) else None;Image.fromarray(np.dstack([Y3]*3+[R]) if Y3 is not None else np.dstack([F[...,::-1],R]),"RGBA").save(f"{p}/p/{n}.webp",quality=88,method=0)
     n+=1
+v.stdout.close()
+if v.wait()!=0:raise RuntimeError("Footage decode failed; do not use partial frames")
 if a.preview: sheet([f"{q}/{k}.jpg" for k in range(n)],f"{p}/prep.jpg",6,420);print("LOOK AT",f"{p}/prep.jpg");raise SystemExit
 if sess:
     k=np.hanning(31);k/=k.sum();h=np.array(hd);h=np.stack([np.convolve(np.pad(h[:,z],15,"edge"),k,"valid") for z in(0,1)],1);json.dump(h.round(1).tolist(),open(f"{p}/head.json","w"));import glob;V=sorted(glob.glob(f"{p}/p/*.webp"),key=lambda z:int(os.path.basename(z)[:-5]));sheet([V[int(z)] for z in np.linspace(.03,.97,16)*(len(V)-1)],f"{p}/cutout.jpg",8,240);print("LOOK AT",f"{p}/cutout.jpg")

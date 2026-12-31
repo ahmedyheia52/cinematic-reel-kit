@@ -23,6 +23,12 @@ def ffmpeg():
         if shutil.which(t): continue
         print("getting",t,flush=True);z=tgz(p,v);b=z.extractfile(f"package/{t}").read();open(f"{BIN}/{t}","wb").write(b);os.chmod(f"{BIN}/{t}",0o755)
 def speech():
+    configured=os.environ.get('REELKIT_WHISPER_MODEL')
+    if configured:
+        if os.path.isfile(os.path.join(configured,'model.bin')):
+            print('Using configured local ASR model:',configured)
+        else:print('WARNING: configured local ASR model is missing; not substituting another model:',configured)
+        return
     f=f"{WHISPER}/model.bin"
     if os.path.exists(f) and os.path.getsize(f)==248203797: return
     os.makedirs(WHISPER,exist_ok=True)
@@ -61,7 +67,7 @@ if __name__=="__main__":
             speech()
         except Exception as e: print("WARNING: Whisper setup unavailable:",str(e)[:160])
         vosk_ok=prepare_vosk()
-        whisper_ok=os.path.isfile(os.path.join(WHISPER,"model.bin"))
+        whisper_ok=os.path.isfile(os.path.join(os.environ.get("REELKIT_WHISPER_MODEL",WHISPER),"model.bin"))
         print("ASR SETUP:",{"whisper":whisper_ok,"vosk":vosk_ok})
         sys.exit(0 if whisper_ok and vosk_ok else 2)
     elif "--preview-only" in sys.argv:

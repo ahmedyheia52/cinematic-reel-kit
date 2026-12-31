@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {RenderLRU,memoryProfile,releaseCanvas} from '../engine/render-memory.js';
+let released=[];const l=new RenderLRU(2,x=>released.push(x));
+l.set('a',1);l.set('b',2);assert.equal(l.get('a'),1);
+l.set('c',3);assert.deepEqual(released,[2]);assert.equal(l.get('b'),undefined);
+l.set('a',4);assert.deepEqual(released,[2,1]);assert.equal(l.size,2);
+const m=memoryProfile('?runtime=instinct&profile=final');
+assert.deepEqual([m.footage,m.broll,m.props,m.backgrounds],[2,2,2,3]);
+const c={width:1080,height:1920};releaseCanvas(c);assert.deepEqual(c,{width:1,height:1});
+console.log('V8.1 memory LRU checks passed');

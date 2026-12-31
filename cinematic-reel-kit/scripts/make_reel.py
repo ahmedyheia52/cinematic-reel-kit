@@ -6,16 +6,29 @@ python scripts/make_reel.py VIDEO PROJECT_DIR [--plan FILE] [--words FILE]
 """
 import argparse,os,sys,subprocess,shutil
 from pathlib import Path
-from common import KIT,WHISPER,load
+from common import KIT,WHISPER,load,RUNTIME
+from runtime_budget import Monitor
+from render_cache import atomic_json
+STAGES=[]
+REPORT=None
 def run(*args):
     print('>',*args,flush=True)
-    subprocess.run([sys.executable,str(Path(KIT)/'scripts'/args[0]),*map(str,args[1:])],check=True)
+    status='failed'
+    try:
+        with Monitor() as monitor:
+            subprocess.run([sys.executable,str(Path(KIT)/'scripts'/args[0]),*map(str,args[1:])],check=True)
+        status='ok'
+    finally:
+        STAGES.append({'stage':args[0],'operation':str(args[2]) if args[0]=='render.py' and len(args)>2 else '', 'status':status,**monitor.report()})
+        if REPORT:atomic_json(REPORT,{'runtime':RUNTIME,'stages':STAGES,'total_measured_seconds':round(sum(s['seconds'] for s in STAGES),3)})
 def main():
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('video');a.add_argument('project');a.add_argument('--plan');a.add_argument('--words');a.add_argument('--srt');a.add_argument('--lang',default='ar');a.add_argument('--require-two-asr',action='store_true');a.add_argument('--asr-candidate',action='append',default=[]);a.add_argument('--broll-manifest');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a.add_argument('--workers',default='auto');a.add_argument('--preview',action='store_true');a.add_argument('--isolate',action='store_true');a=a.parse_args()
     p=Path(a.project).resolve();v=Path(a.video).resolve()
     if p.exists() and any(p.iterdir()):sys.exit('Use a new empty project folder; existing projects are never overwritten.')
     if not v.is_file():sys.exit('Source video missing')
-    
+    global REPORT
+    REPORT=p/'pipeline-performance.json'
+    os.environ["REELKIT_RUNTIME"]="instinct" if RUNTIME["low_memory"] else "standard"
     run('inspect_clip.py',v,p)
     run('project.py',p,'init')
     if a.words:shutil.copyfile(a.words,p/'words.json')
@@ -34,8 +47,7 @@ def main():
     run('voice.py',p,*(['--isolate'] if a.isolate else []))
     try:run('transcribe.py',p,'--file','check.wav','--lang',a.lang)
     except subprocess.CalledProcessError:print('WARNING: independent check-mix transcription unavailable; review audio before publication.')
-    run('render.py',p,'check','--motion','--repair-layout')
-    run('render.py',p,'transitions')
+    run('render.py',p,'check','--motion','--repair-layout','--with-transitions')
     if a.preview:run('render.py',p,'preview',p/'preview.mp4','--workers',a.workers)
     run('render.py',p,'final',p/'reel.mp4','--workers',a.workers)
     run('render.py',p,'cover',p/'cover.jpg')

@@ -1,10 +1,10 @@
 """V8 CPU render scheduler, content-addressed checkpoints and output guard."""
-import contextlib, hashlib, json, math, os, shutil, subprocess, tempfile
+import contextlib, hashlib, json, math, os, shutil, subprocess, tempfile, time, re
 from fractions import Fraction
 from pathlib import Path
 
 PROFILES={"final":(1080,1920,18),"review":(720,1280,22),"draft":(540,960,23),"instant":(270,480,26)}
-VERSION="v8.1"
+VERSION="v8.1-instinct"
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 def file_hash(path):
@@ -23,7 +23,7 @@ def input_paths(p,j,kit):
         assets.extend(x for x in (p/name).rglob('*') if x.is_file())
     if j.get('brandFont'):assets.append(p/j['brandFont'])
     engine=[x for name in ('engine','vendor') for x in (kit/name).rglob('*') if x.is_file()]
-    engine.extend(kit/'scripts'/n for n in ('render.py','render_cache.py','common.py'))
+    engine.extend(kit/'scripts'/n for n in ('render.py','render_cache.py','common.py','runtime_budget.py'))
     return assets,engine
 def input_stamp(p,j,kit):
     a,e=input_paths(p,j,kit)
@@ -149,3 +149,27 @@ def commit(directory,c,temp,profile,fps):
     v=Path(directory)/(c['key']+'.mp4');h=file_hash(temp)
     os.replace(temp,v);atomic_json(v.with_suffix('.json'),{'key':c['key'],'sha256':h,'frames':c['b']-c['a']})
     return v
+
+
+def prune_cache(directory,protected,budget):
+    """After a successful publish only. Never remove current or unrelated files."""
+    directory=Path(directory);items=[];removed=0
+    for v in directory.glob('*.mp4'):
+        if not re.fullmatch(r'[a-f0-9]{64}',v.stem):continue
+        m=v.with_suffix('.json')
+        try:items.append((v.stat().st_mtime,v.stat().st_size+(m.stat().st_size if m.exists() else 0),v,m))
+        except OSError:continue
+    total=sum(x[1] for x in items)
+    for _,size,v,m in sorted(items):
+        if total<=budget:break
+        if v.stem in protected:continue
+        try:
+            v.unlink();m.unlink(missing_ok=True);total-=size;removed+=1
+        except OSError:pass
+    # Only abandoned temp encodes belonging to this renderer; active lock held.
+    for v in directory.glob('*.tmp.mp4'):
+        if re.fullmatch(r'[a-f0-9]{64}\.\d+\.tmp\.mp4',v.name):
+            try:
+                if time.time()-v.stat().st_mtime>3600:v.unlink()
+            except OSError:pass
+    return {'retained_bytes':total,'removed_stale_chunks':removed,'soft_budget_bytes':budget}
