@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright
 from runtime_budget import Monitor
 from render_cache import prune_cache
 from typography_cache import cached_plan,save_plan
+from pipeline_guard import PipelineError,validate_director,validate_typography,record,sha,require_policy
 
 def die(msg):raise SystemExit(msg)
 def flag(argv,name,default):
@@ -190,10 +191,10 @@ def final(p,j,dest,argv,profile):
         print("DONE",dest,"frames",N,"duration",details["format"]["duration"],"seconds",flush=True)
 
 def ensure_typography(p,j,force=False):
-    if j.get('typography',{}).get('mode')!='adaptive':return
+    if j.get('typography',{}).get('mode')!='adaptive':return 'not_adaptive'
     root=Path(p)/'.reelkit-render-v8'
     with project_lock(root):
-        if not force and cached_plan(p,j,KIT):return
+        if not force and cached_plan(p,j,KIT):return 'cache_hit'
         before=input_stamp(p,j,KIT)
         print('Typography: analyzing safe negative space (small scene samples)',flush=True)
         with sync_playwright() as pw:
@@ -205,15 +206,30 @@ def ensure_typography(p,j,force=False):
         if before!=input_stamp(p,j,KIT):raise RuntimeError('Inputs changed during typography analysis; rerun')
         report=save_plan(p,j,KIT,result)
         print('Typography:',sum(bool(d) for d in result),'scene zones;',sum(bool(d and d.get('review')) for d in result),'need visual attention. LOOK AT',Path(p)/'typography-layout.json',flush=True)
+        return 'analyzed'
 def main():
     if len(sys.argv)<3:die(__doc__)
-    p,c=sys.argv[1:3];p=os.path.abspath(p);argv=sys.argv[3:];j=load(p);A=j["auto"];F=A["fps"]
+    p,c=sys.argv[1:3];p=os.path.abspath(p);argv=sys.argv[3:]
+    try:require_policy(p)
+    except PipelineError as e:die("Pipeline guard: "+str(e))
+    j=load(p);A=j["auto"];F=A["fps"]
     if c=='_batch':
+        try:
+            validate_director(p,j);validate_typography(p,j)
+        except PipelineError as e:die('Pipeline guard: '+str(e))
         def stop(*_):raise SystemExit('Render worker interrupted')
         signal.signal(signal.SIGTERM,stop)
         batch(p,j,json.loads(Path(argv[0]).read_text()));return
-    if c in ('final','preview','benchmark','check','still','transitions','typography','cover'):
-        ensure_typography(p,j,force=c=='typography')
+    guarded=('final','preview','benchmark','check','still','transitions','typography','cover')
+    if c in guarded:
+        try:
+            validate_director(p,j)
+            typography_execution=ensure_typography(p,j,force=c=='typography')
+            # ensure_typography may persist official layout/fallback mutations.
+            j=load(p);A=j['auto'];F=A['fps']
+            validate_director(p,j);tr=validate_typography(p,j)
+            record(p,'typography_engine',operation=c,execution=typography_execution,layout_sha256=sha(Path(p)/'typography-layout.json'),scene_count=len(tr.get('scenes',[])),config=j.get('typography'))
+        except PipelineError as e:die('Pipeline guard: '+str(e))
     if c=='typography':return
     if c in ('final','preview','benchmark'):
         profile=flag(argv,'--profile','draft' if c=='preview' else 'final')
@@ -222,7 +238,9 @@ def main():
         if c=='preview' and profile=='final':die('Use final for the full-quality profile.')
         if c=='benchmark':benchmark(p,j,profile);return
         if not argv:die('Specify an output MP4')
-        final(p,j,argv[0],argv[1:],profile);return
+        final(p,j,argv[0],argv[1:],profile)
+        record(p,'official_renderer',operation=c,profile=profile,output=str(Path(argv[0]).resolve()),output_sha256=sha(Path(argv[0])))
+        return
     if c=="cover":
         if not j.get("cover"):die('Add "cover" to project.json first, see references/scenes.md')
         if not argv:die("Specify an output JPG")
@@ -231,6 +249,7 @@ def main():
             try:
                 z=g.evaluate("cover()");Path(argv[0]).write_bytes(base64.b64decode(z["u"].split(",")[1]));print("LOOK AT",argv[0],*z["warn"])
             finally:br.close()
+        record(p,'official_renderer',operation='cover',output=str(Path(argv[0]).resolve()),output_sha256=sha(Path(argv[0])))
         return
     if c not in ("check","still","transitions"):die(__doc__)
     os.makedirs(f"{p}/st",exist_ok=True)
@@ -287,5 +306,6 @@ def main():
                     Path(f"{p}/transitions.json").write_text(json.dumps(I,indent=2,ensure_ascii=False))
                     print("LOOK AT",f"{p}/transitions.jpg",flush=True)
         finally:br.close()
+    record(p,'render_qc',operation=c,output=str(Path(p)/f'{c}.jpg'))
 
 if __name__=="__main__":main()

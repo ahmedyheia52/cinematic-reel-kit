@@ -31,7 +31,10 @@ class BrowserCardV9(unittest.TestCase):
                 (p/'project.json').write_text(json.dumps(j,ensure_ascii=False))
                 g=browser.new_page(viewport={'width':1080,'height':1920});errors=[]
                 g.on('pageerror',lambda e:errors.append(str(e)))
-                g.goto(serve(str(p))+'/kit/film.html?profile=final&runtime=instinct')
+                try:g.goto(serve(str(p))+'/kit/film.html?profile=final&runtime=instinct')
+                except Exception as exc:
+                    if 'ERR_BLOCKED_BY_ADMINISTRATOR' in str(exc):self.skipTest('Host blocks local browser navigation; no pixel render verified')
+                    raise
                 g.wait_for_function('window.READY===1',timeout=30000)
                 info=g.evaluate('window.INFO');report=g.evaluate('window.typographyPlan()')
                 self.assertFalse(errors)

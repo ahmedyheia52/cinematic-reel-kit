@@ -28,9 +28,10 @@ def group_ranges(rows,a,b,breaks=(),pauses=()):
         e=u+1
         while e<b:
             prev=rows[e-1]['word'].rstrip('»”"’)]}');gap=rows[e]['at']-rows[e-1]['at']
-            hard=e in cuts or prev.endswith(HARD) or pause_between(rows,e,pauses)>=.34 or gap>=.8
+            trust_punctuation=not rows[e-1].get('input_punctuation_untrusted',False)
+            hard=e in cuts or (trust_punctuation and prev.endswith(HARD)) or pause_between(rows,e,pauses)>=.34 or gap>=.8
             if hard:break
-            if prev.endswith(SOFT) and e-u>=2:break
+            if trust_punctuation and prev.endswith(SOFT) and e-u>=2:break
             over=e-u>=7 or width(rows,u,e+1)>26 or rows[e]['at']-rows[u]['at']>3.3
             if over:
                 # Do not strand a connector at an artificial split.

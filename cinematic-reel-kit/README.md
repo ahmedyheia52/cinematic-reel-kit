@@ -1,5 +1,75 @@
-# Cinematic Reel Kit — V9
-**V9 corrected build: adaptive card placement + Arabic typography.** Product version remains V9, not V9.1. Full self-contained skill archive; Instinct can install it over its existing repo. Preserve environment configuration and review the git changes before committing.
+# Cinematic Reel Kit — V9.2
+**V9.1: Pipeline Enforcement & Manual Transcript Alignment.** Full repository archive, based on the corrected V9 build; public product version is now V9.2; V9.1 remains the inherited pipeline.
+
+## V9.2: repository-first automatic policy loading
+**Do not send the master prompt with every video.** Install the full repository
+as the active Instinct skill/repository (including root `AGENTS.md`, `SKILL.md`
+and `INSTINCT-PROMPT-V9.1.md`). The canonical master is embedded; the legacy
+filename is retained. For each new reel the host must read it and the current
+required references before processing, then truthfully acknowledge that exact
+file set for the new project:
+
+```bash
+export REELKIT_RUNTIME=instinct
+python3 scripts/policy_gate.py PROJECT show
+python3 scripts/policy_gate.py PROJECT ack --confirm-read I_READ_THE_CURRENT_REEL_POLICY
+python3 scripts/policy_gate.py PROJECT check
+```
+
+`show` prints the canonical master and lists required files/hashes. `ack` creates
+the project directory if needed. It is a truthful agent self-attestation, not
+proof of reading/comprehension. It binds all required documents to hashes;
+changes invalidate it. Each project is bound to one exact source video; use a new
+project and fresh acknowledgement for every video. Official transcript CLI, Director analysis/compile and
+rendering reject missing/stale acknowledgements. Director proof and runtime
+report record the policy state. Old projects require a fresh acknowledgement
+and Director recompilation before final render. Do not copy acknowledgement
+files between projects. The offline `make_reel.py` accepts a new directory
+containing only this acknowledgement; it remains an explicitly heuristic CLI.
+Instinct must actually discover/load the installed skill or `AGENTS.md`; a ZIP
+alone cannot force a host that ignores repository instructions to read it.
+
+## V9.1: exact spoken text without timestamps
+
+When the user sends a video and the spoken words as plain Egyptian Arabic/Arabic/English text, **the supplied wording is authoritative**. Newlines, sentence splitting and punctuation are not trusted as timing or sentence boundaries. The text is never paraphrased or replaced with ASR output.
+
+```bash
+REELKIT_RUNTIME=instinct python3 scripts/make_reel.py input.mp4 PROJECT \
+  --text exact-spoken-text.txt --lang ar
+```
+
+The manual path skips the automatic multi-engine transcript/consensus. By default it may run **one local Whisper acoustic reference decode for timing seeds only**; that decoded wording is never used as output. It then runs supplied-text Whisper cross-attention forced alignment. `--alignment-method forced` skips the reference decode and uses speech-activity candidate windows. Candidate seeds are never published as word timestamps. If any word cannot be aligned safely, `words.json` is not published and the pipeline stops before Director/render. Inspect `asr/manual/alignment-report.json` and `unresolved.json`. A host who genuinely listens to the original audio may resolve only the flagged words with an official hash-bound review plan:
+
+```bash
+python3 scripts/manual_transcript.py PROJECT --review-plan PROJECT/manual-review.json
+```
+
+The user never has to provide timestamps or correct sentence boundaries. See `references/pipeline-v91.md` for the exact review schema, evidence limits and cache behavior. `transcribe.py PROJECT --text FILE` also delegates to this V9.1 manual path; the old estimate-based behavior is available only with explicit `--legacy`.
+
+## V9.1: official pipeline enforcement
+
+`director.py compile` now writes a hash-bound `director-proof.json` only after successful exact-word/full-source audit. The official renderer fails closed without valid transcript provenance, Director proof, unchanged indexed plan/word stream, and active `{"version":9,"mode":"adaptive"}` typography. Handwritten `project.json` scenes, direct `render.py final` without Director, null typography, stale words or altered captions are rejected. Only official typography negative-space fallback and QC caption-size shrink are allowed after compilation. `render.py` verifies the typography layout cache after analysis; worker processes also check the proof. `pipeline-report.json` records actual completed stages, hashes and unresolved manual alignment; missing stages are not reported as success. This is structural provenance, not protection against deliberately editing the repository code or proof files.
+
+For a host-authored semantic plan (preferred):
+
+```bash
+python3 scripts/director.py PROJECT analyze
+# Host reads analysis.json and writes the indexed director-plan.json.
+python3 scripts/director.py PROJECT compile --plan PROJECT/director-plan.json --footage auto
+python3 scripts/director.py PROJECT audit
+python3 scripts/voice.py PROJECT
+python3 scripts/render.py PROJECT typography
+python3 scripts/render.py PROJECT check --motion --repair-layout --with-transitions
+python3 scripts/render.py PROJECT final PROJECT/reel.mp4 --workers auto
+python3 scripts/render.py PROJECT cover PROJECT/cover.jpg
+python3 scripts/pipeline_guard.py PROJECT report
+```
+
+`make_reel.py` remains an unattended **offline heuristic** fallback, not a substitute for the host's semantic directing/visual review. Existing projects with genuinely timestamped `words.json` but no V9.1 provenance can be explicitly migrated (no timing invented): `python3 scripts/pipeline_guard.py PROJECT import-words --words existing-words.json`, then recompile Director. Old direct/manual renderer projects must be recompiled through Director; no silent legacy bypass is provided.
+
+## Inherited corrected V9: adaptive card placement + Arabic typography
+
+The following section documents the inherited corrected V9 geometry/typography build. Full self-contained skill archive; Instinct can install it over its existing repo. Preserve environment configuration and review the git changes before committing.
 
 ## What changed
 - Fixed the legacy V9 fixed card caption band (238–754 / center 496). A card is now drawn using the same destination rectangle used by the caption geometry. This works for simple cards and `speaker_card` composites. Source crop `auto.card` is **not** the destination.
@@ -39,6 +109,7 @@ Plan beats may set `cardPlacement` / `cardY` and `typographyStyle`, plus the exi
 ## Tests
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py'
+python3 -m unittest tests.test_pipeline_v91 -v
 node tests/test_typography_v9.mjs
 python3 tests/test_world_geometry.py
 # Real-browser card test (automatically skips only if browser launch is unavailable):

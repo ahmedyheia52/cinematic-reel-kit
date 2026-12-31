@@ -4,7 +4,7 @@ Usage:
   transcribe.py PROJECT --lang en              English (provide matching Vosk model)
   transcribe.py PROJECT --import-candidate FILE.json  add a genuine independently obtained result
   transcribe.py PROJECT --review-only --import-candidate FILE.json
-  transcribe.py PROJECT --text exact.txt        align independently reviewed wording to evidence
+  transcribe.py PROJECT --text exact.txt        authoritative manual text; V9.1 acoustic alignment, no timestamps needed
   transcribe.py PROJECT --srt exact.srt         retain user-supplied wording; mark estimated timings
   transcribe.py PROJECT --file check.wav      audit the final mix; never overwrites source transcript
 """
@@ -115,10 +115,18 @@ def main():
     a.add_argument('--require-two',action='store_true',help='exit nonzero if fewer than two actual independent families succeeded')
     a.add_argument('--fresh-asr',action='store_true',help='ignore exact-input cached candidates');a.add_argument('--threads',type=int,default=RUNTIME['cpu_threads']);a.add_argument('--legacy',action='store_true',help='opt in to V4 single-model/forced-alignment behavior')
     args=a.parse_args();p=Path(args.p).resolve()
+    from policy_gate import validate as require_policy
+    require_policy(p)
     if args.legacy:
         import subprocess
         return subprocess.run([sys.executable,str(Path(__file__).with_name('transcribe_legacy.py')),*[x for x in sys.argv[1:] if x!='--legacy']]).returncode
     if sum(bool(x) for x in (args.text,args.srt,args.review_plan,args.review_only))>1:a.error('Choose one transcript review mode')
+    if args.text:
+        if args.file!='a.wav':a.error('--text is for the original source audio only')
+        from manual_transcript import align_project
+        r=align_project(p,args.text,args.lang,args.whisper_model,args.threads,'auto',.10)
+        print(json.dumps({k:r.get(k) for k in ('transcript_source','alignment_status','word_count','unresolved_indices')},ensure_ascii=False))
+        return 0 if r['alignment_status']=='success' else 2
     if args.threads<1:a.error('--threads must be positive')
     if RUNTIME['low_memory']:args.threads=min(args.threads,RUNTIME['cpu_threads'])
     source_mode=args.file=='a.wav';src=source_path(p,args.file)

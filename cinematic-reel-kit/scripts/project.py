@@ -3,6 +3,8 @@
 import sys,os,glob
 from common import *
 p,c=sys.argv[1:3]
+from policy_gate import validate as require_policy
+require_policy(p)
 assert c=="init","only init here; logo and colours: python3 brand.py"
 if 1:
     s=os.path.basename(next(f for f in glob.glob(f"{p}/src.*")));i=probe(f"{p}/{s}");f=i["fps"];fr="24000/1001" if abs(f-23.976)<.02 else "30000/1001" if abs(f-29.97)<.02 else "24" if abs(f-24)<.02 else "25" if abs(f-25)<.05 else "30";F=float(Fraction(fr));N=max(1,int(i["dur"]*F))

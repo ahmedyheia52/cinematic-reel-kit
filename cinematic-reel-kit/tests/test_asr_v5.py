@@ -59,6 +59,8 @@ class ConsensusTests(unittest.TestCase):
 class PipelineTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.p=Path(self.tmp.name)
+        from policy_gate import acknowledge,CONFIRMATION
+        acknowledge(self.p,CONFIRMATION) # synthetic fixture-only attestation
         with wave.open(str(self.p/'a.wav'),'wb') as f:
             f.setnchannels(1);f.setsampwidth(2);f.setframerate(16000);f.writeframes(b'\0\0'*16000*5)
         self.hash=hashlib.sha256((self.p/'a.wav').read_bytes()).hexdigest()

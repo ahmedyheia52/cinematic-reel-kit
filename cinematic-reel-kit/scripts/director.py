@@ -55,13 +55,15 @@ def props_catalog():
 def write(path,obj): Path(path).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding='utf-8')
 def get_words(p,j):
     raw=json.loads((p/'words.json').read_text(encoding='utf-8'))
+    status_path=p/'transcription_status.json';status=json.loads(status_path.read_text(encoding='utf-8')) if status_path.exists() else {}
+    untrusted_boundaries=status.get('transcript_source')=='manual' and status.get('sentence_boundaries_untrusted',True)
     end=j['auto']['speech']/j['auto']['fps'];rows=[];last=-1
     for i,r in enumerate(raw):
         if not isinstance(r,list) or len(r)<2:die(f'Invalid word at index {i}')
         w,t=r[:2]
         if not isinstance(w,str) or not w.strip() or not isinstance(t,(int,float)) or not math.isfinite(t) or t<last or t<0 or t>=end:die(f'Invalid or nonmonotonic word {i}: {r!r}')
         # One token per word in the existing engine. No new content.
-        rows.append({'i':i,'word':w.strip(),'at':round(t,3)})
+        rows.append({'i':i,'word':w.strip(),'at':round(t,3),**({'input_punctuation_untrusted':True} if untrusted_boundaries else {})})
         last=t
     if not rows:die('No timestamped speech. Transcribe first; never invent captions.')
     return rows
@@ -90,7 +92,7 @@ def phrase_ranges(rows,end):
     n=len(rows);out=[];a=0
     for i,r in enumerate(rows):
         d=r['at']-rows[a]['at'];gap=(rows[i+1]['at']-r['at']) if i+1<n else end-r['at']
-        boundary=r['word'].endswith(('.', '،','؛','؟','!','?',':'))
+        boundary=not r.get('input_punctuation_untrusted',False) and r['word'].endswith(('.', '،','؛','؟','!','?',':'))
         if i+1==n or (d>=2.25 and (gap>=.60 or boundary)) or (d>=5.6 and gap>=.12) or d>=7.5 or i-a>=22:
             out.append([a,i+1]);a=i+1
     if len(out)>1 and end-rows[out[-1][0]]['at']<1.3:
@@ -116,6 +118,7 @@ def analyze(p,j,rows):
     if status.exists():
         from asr_consensus import digest
         st=json.loads(status.read_text(encoding='utf-8'))
+        if st.get('transcript_source')=='manual':info['manual_input']={'text_authoritative':True,'sentence_boundaries_untrusted':True,'line_breaks_untrusted':True,'note':'Punctuation remains visible but is not an automatic sentence/caption break; use audio pauses and indexed semantic captionBreaks.'}
         if st.get('transcript_sha256')==digest(json.loads((p/'words.json').read_text(encoding='utf-8'))):
             info['transcription_status']=st
             r=p/st.get('report','asr/source/consensus.json')
@@ -326,15 +329,30 @@ def audit(p,j,rows):
     write(p/'director-audit.json',r);print(json.dumps(r,ensure_ascii=False));return not issues
 def main():
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a=a.parse_args()
-    p=Path(a.project).resolve();j=load(str(p));rows=get_words(p,j)
-    if a.command=='audit':return 0 if audit(p,j,rows) else 1
+    p=Path(a.project).resolve()
+    from pipeline_guard import require_policy
+    require_policy(p)
+    j=load(str(p));rows=get_words(p,j)
+    if a.command=='audit':
+        ok=audit(p,j,rows)
+        if ok:
+            from pipeline_guard import record,sha
+            record(p,'director_audit',audit_sha256=sha(p/'director-audit.json'),issues=0)
+        return 0 if ok else 1
+    if a.command=='compile':
+        from pipeline_guard import invalidate
+        invalidate(p)
     info=analyze(p,j,rows)
     if a.command=='analyze':print('Analysis:',p/'analysis.json',len(rows),'words',len(info['phrases']),'suggested phrase ranges');return 0
     plan=json.loads(Path(a.plan).read_text()) if a.plan else fallback(info,a.footage)
     if a.plan:plan['mode']='host_ai';plan.setdefault('version',6)
     sc=compile_plan(p,j,rows,plan,a.footage);write(p/'director-plan-used.json',plan)
     print('Compiled',len(sc),'scenes from',plan['mode'],'. Full speech unchanged.')
-    return 0 if audit(p,j,rows) else 1
+    if not audit(p,j,rows):return 1
+    from pipeline_guard import write_director_proof,record,sha
+    write_director_proof(p,j,p/'director-plan-used.json')
+    record(p,'director_audit',audit_sha256=sha(p/'director-audit.json'),issues=0)
+    return 0
 if __name__=='__main__':
     try:sys.exit(main())
-    except (ValueError,KeyError,TypeError,FileNotFoundError) as e:sys.exit('Director: '+str(e))
+    except (ValueError,KeyError,TypeError,FileNotFoundError,RuntimeError) as e:sys.exit('Director: '+str(e))

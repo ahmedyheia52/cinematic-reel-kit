@@ -4,7 +4,7 @@ from fractions import Fraction
 from pathlib import Path
 
 PROFILES={"final":(1080,1920,18),"review":(720,1280,22),"draft":(540,960,23),"instant":(270,480,26)}
-VERSION="v9-adaptive-typography-card-geometry-2"
+VERSION="v9.1-pipeline-enforcement-manual-alignment-1"
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 def file_hash(path):
@@ -23,7 +23,7 @@ def input_paths(p,j,kit):
         assets.extend(x for x in (p/name).rglob('*') if x.is_file())
     if j.get('brandFont'):assets.append(p/j['brandFont'])
     engine=[x for name in ('engine','vendor') for x in (kit/name).rglob('*') if x.is_file()]
-    engine.extend(kit/'scripts'/n for n in ('render.py','render_cache.py','common.py','runtime_budget.py','typography_cache.py','typography.py'))
+    engine.extend(kit/'scripts'/n for n in ('render.py','render_cache.py','common.py','runtime_budget.py','typography_cache.py','typography.py','pipeline_guard.py'))
     return assets,engine
 def input_stamp(p,j,kit):
     a,e=input_paths(p,j,kit)

@@ -3,10 +3,20 @@ Creates PROJECT_DIR with src, sheet.jpg (whole clip), face.png (one full-size fr
 from runtime_budget import limit_native_threads
 RUNTIME=limit_native_threads()
 import sys,os,shutil,numpy as np,cv2
+from pathlib import Path
 from common import *
 if RUNTIME["low_memory"]:cv2.setNumThreads(RUNTIME["cpu_threads"])
-f,p=sys.argv[1:3];os.makedirs(p,exist_ok=True);dst=f"{p}/src"+os.path.splitext(f)[1].lower()
+f,p=sys.argv[1:3]
+from policy_gate import validate as require_policy
+require_policy(p)
+os.makedirs(p,exist_ok=True);dst=f"{p}/src"+os.path.splitext(f)[1].lower()
+# One project/attestation is for one exact source video only.
+from policy_gate import source_state,sha,bind_source,PolicyError
+existing=source_state(p)
+if existing and (Path(dst).name!=existing['name'] or sha(f)!=existing['sha256']):
+    raise SystemExit('Policy gate: different video detected. Use a new project and fresh policy acknowledgement.')
 if os.path.abspath(f)!=os.path.abspath(dst): shutil.copy(f,dst)
+bind_source(p)
 i=probe(dst);print("FORMAT",i);D=i["dur"]
 sh(["ffmpeg","-v","error","-y","-i",dst,"-vf",f"fps=24/{D},scale={300 if i['h']>i['w'] else 420}:-2,tile={8 if i['h']>i['w'] else 6}x{3 if i['h']>i['w'] else 4}","-frames:v","1",f"{p}/sheet.jpg"])
 c=cv2.VideoCapture(dst);lum=[];lin=[];best=(-1,None)
