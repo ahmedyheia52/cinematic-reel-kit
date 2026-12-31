@@ -22,6 +22,9 @@ def make_mat(k,m):
         l.new(tex.outputs['Fac'],bump.inputs['Height']);l.new(bump.outputs['Normal'],b.inputs['Normal'])
         if m['vertexColors']:
             attr=n.new('ShaderNodeVertexColor');attr.layer_name='color';l.new(attr.outputs['Color'],b.inputs['Base Color'])
+    if m.get('transparent') and m.get('opacity',1)<.999:
+        out=n.get('Material Output');mix=n.new('ShaderNodeMixShader');transparent=n.new('ShaderNodeBsdfTransparent')
+        mix.inputs[0].default_value=m['opacity'];l.new(transparent.outputs[0],mix.inputs[1]);l.new(b.outputs[0],mix.inputs[2]);l.new(mix.outputs[0],out.inputs['Surface'])
     return mat
 def mesh(name,vs,polys,mat,colors=None):
     me=bpy.data.meshes.new(name);me.from_pydata(vs.tolist(),[],polys.tolist());me.update();me.materials.append(mat)
@@ -57,6 +60,10 @@ def render(name):
         else:da.shadow_soft_size=.15
     da=bpy.data.cameras.new('portrait camera');cam=bpy.data.objects.new('camera',da);scene.collection.objects.link(cam);cam.matrix_world=mat4(d['camera']['matrix']);da.sensor_fit='VERTICAL';da.sensor_height=24;da.lens=12/math.tan(math.radians(d['camera']['fov'])/2);scene.camera=cam
     scene.world=bpy.data.worlds.new('sky');scene.world.use_nodes=True;bg=scene.world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(*d['background'],1);bg.inputs[1].default_value=.65
+    # Neutral ambient light approximates Three.js' room-environment PMREM.
+    # Keep the authored dark sky on camera rays, not the ambient fill color.
+    wn=scene.world.node_tree.nodes;wl=scene.world.node_tree.links;ambient=wn.new('ShaderNodeBackground');ambient.inputs[0].default_value=(.44,.47,.48,1);ambient.inputs[1].default_value=.65
+    path=wn.new('ShaderNodeLightPath');mix=wn.new('ShaderNodeMixShader');wl.new(path.outputs['Is Camera Ray'],mix.inputs[0]);wl.new(ambient.outputs[0],mix.inputs[1]);wl.new(bg.outputs[0],mix.inputs[2]);wl.new(mix.outputs[0],wn.get('World Output').inputs['Surface'])
     scene.render.engine='CYCLES';scene.cycles.samples=32;scene.cycles.use_denoising=False;scene.cycles.max_bounces=4;scene.render.resolution_x=360;scene.render.resolution_y=640;scene.render.resolution_percentage=100
     scene.render.image_settings.file_format='JPEG';scene.render.image_settings.quality=94;scene.render.filepath=str(out/(name+'.jpg'));scene.render.threads_mode='FIXED';scene.render.threads=8
     scene.view_settings.view_transform='AgX';bpy.ops.render.render(write_still=True)

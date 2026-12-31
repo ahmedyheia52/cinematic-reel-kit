@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 import statistics as st
 
-MODE_RANK={'card':0,'page':1,'full':1,'cutout':2}
+MODE_RANK={'card':0,'full':1,'cutout':2}
 LAYOUTS={'speaker_card','speaker_cutout'}
 OVERLAYS={'dust','mist','light_leak','grain','rays'}
 SPEAKER_SHOTS={'locked','closer','slow_push','slow_pull','gentle_drift'}
@@ -197,11 +197,16 @@ def plan_v6(info,ceiling,theme_for):
                 beat['reason']='broad theme + whole-reel repetition rule (offline heuristic)'
             # Retain the speaker in selected long symbolic beats, rather
             # than mechanically alternating speaker and full-frame art.
-            if sec>=4.2 and score>=2 and i%3==1 and (id or beat.get('prop') in {'tree_storm','seed_grow','tunnel_light','sunrise_hope','ancient_cave','ancient_well'}):
+            if sec>=4.2 and score>=2 and i%3==1 and (id or beat.get('prop') in {'tree_storm','seed_grow','tunnel_light','sunrise_hope','ancient_cave','ancient_well','prayer_window','shared_arch','wheat_growth','sailing_boat','oil_lamp'}):
                 beat['footage']='cutout' if mode=='cutout' else 'card'
                 beat['composite']='speaker_cutout' if mode=='cutout' else 'speaker_card'
                 beat['reason']+='; speaker retained in inset'
             if mood in ('hope','reflection') and not beat.get('composite'):beat['overlay']='dust' if mood=='hope' else 'mist'
+        elif not anchor and not risky and not score and sec>=4.3 and i%4==2 and not (mem.last and (mem.last.get('prop') or mem.last.get('broll'))):
+            # An occasional atmospheric establishing shot, not a claim that
+            # any word corresponds to a religious symbol.
+            beat.pop('footage',None);beat['prop']=mem.choose_prop(['sunrise_hope','olive_branch','wheat_growth'])
+            beat['camera']='wide';beat['reason']='neutral scenic breathing room (no claimed word-symbol relation)'
         else:
             beat['speakerShot']='slow_push' if mode=='full' and mood in ('emphasis','reflection') and pe['speech_rate']<4 else 'locked'
             if risky:beat['reason']+='; uncertain words, keep speaker'

@@ -44,38 +44,9 @@ def show_info(I):
         print(f"{s['i']:2d} {s['start']:6.2f}-{s['end']:6.2f} {s['footage'] or '-':7s}{s['prop'] or s.get('broll') or '-':18s}",
               "  !! "+"; ".join(s["warn"]) if s["warn"] else "ok")
 
-def footage_aspect(p,j):
-    """Hard check: no footage mode may stretch the prepared frame. The clip keeps its own aspect;
-    any leftover space is filled with colour, never by distorting the image."""
-    from PIL import Image
-    A=j.get("auto",{});CB=A.get("card") or [0,60,1080,1150];issues=[];seen={}
-    FS=j.get("frameset") or "q";D={"page":"f","card":FS,"full":FS,"cutout":"p"}
-    for i,s in enumerate(j.get("scenes",[])):
-        m=s.get("footage")
-        if m not in D:continue
-        d=D[m]
-        if d not in seen:
-            files=sorted(os.listdir(f"{p}/{d}")) if os.path.isdir(f"{p}/{d}") else []
-            if not files:issues.append(f"Scene {i+1}: footage '{m}' needs {d}/ frames and none exist");seen[d]=None;continue
-            seen[d]=Image.open(f"{p}/{d}/{files[0]}").size
-        sz=seen[d]
-        if not sz:continue
-        src=sz[0]/sz[1]
-        if m in ("page","full"):drawn=src           # page draws native, full covers and crops: neither stretches
-        elif m=="cutout":drawn=1080/1920
-        else:
-            w=920;h=min(1000,w*CB[3]/CB[2]);drawn=w/h
-        if abs(drawn-src)/src>0.005:
-            issues.append(f"Scene {i+1}: '{m}' would stretch the footage (source {src:.3f} vs drawn {drawn:.3f})")
-    return issues
-
 def final(p,j,dest,argv):
     A=j["auto"];N=A["total"]
     if not os.path.isfile(f"{p}/mix.wav"):die("Missing mix.wav. Run voice.py PROJECT first.")
-    asp=footage_aspect(p,j)
-    if asp:
-        print("FOOTAGE ASPECT CHECK FAILED:");[print("  "+x) for x in asp]
-        if "--allow-stretch" not in argv:die("Refusing to render stretched footage. Use the page mode (clip at its own size) or fix the prepared frames; --allow-stretch overrides deliberately.")
     I=info(p);show_info(I)
     warnings=[(s["i"],w) for s in I for w in s["warn"]]
     if any(any(x in w for x in ('unknown prop','both footage and prop','unknown transition','unknown camera','unknown lighting','unknown text motion','not increasing','invalid transition','invalid composite','unknown B-roll','unknown overlay')) for _,w in warnings):die("Fix invalid scenes in project.json before rendering.")
@@ -124,9 +95,6 @@ def main():
             finally:br.close()
         return
     if c not in ("check","still","transitions"):die(__doc__)
-    asp=footage_aspect(p,j)
-    if asp:print("FOOTAGE ASPECT CHECK FAILED:");[print("  "+x) for x in asp]
-    else:print("footage aspect check: ok")
     os.makedirs(f"{p}/st",exist_ok=True)
     with sync_playwright() as pw:
         url=serve(p)+"/kit/film.html"

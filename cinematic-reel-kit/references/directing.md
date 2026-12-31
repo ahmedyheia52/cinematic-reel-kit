@@ -24,7 +24,7 @@ The assistant using the skill is the **semantic director**, not the user and not
 }
 ```
 
-For V6 optional layers, local B-roll, footage auto mode, camera and transition options, read director-v6.md. The following is the legacy single-visual plan schema. Exactly cover every word once in ascending order, without gaps. Each beat is >=0.9s; prefer 2–7s, occasionally longer where a visual action needs time. Each has exactly one of `prop` (stock ID), `footage` (card/full/cutout), or `textOnly:true`. No invented caption text or timings allowed in the plan. The exact transcript is the source of captions, not the plan. `focusWord` and `cueWord` must belong to that beat. `cameraMoves` contains absolute word indices and target shots; the same prop instance continues animating. Palette names: faith, earth, night (existing supplied palette wins). Moods: reflection, tension, hope, story, prayer, emphasis, neutral. A reason is a short editorial rationale, not displayed on screen.
+For V6 optional layers, local B-roll, footage auto mode, camera and transition options, read director-v6.md. The following is the legacy single-visual plan schema. Exactly cover every word once in ascending order, without gaps. Each beat is >=0.9s; prefer 2–7s, occasionally longer where a visual action needs time. Each has exactly one of `prop` (stock ID), `footage` (card/full/cutout), or `textOnly:true`. No invented caption text or timings allowed in the plan. The exact transcript is the source of captions, not the plan. `focusWord` and `cueWord` must belong to that beat. `cameraMoves` contains absolute word indices and target shots; the same prop instance continues animating. Palette names: faith, earth, night, editorial, documentary (existing supplied palette wins); V7 picks a compatible scene grade automatically. Moods: reflection, tension, hope, story, prayer, emphasis, neutral. A reason is a short editorial rationale, not displayed on screen.
 
 `python3 scripts/director.py PROJECT compile --plan director-plan.json --footage card`
 
@@ -66,4 +66,4 @@ Explicit transitions are scene entrance transitions. Default durations vary, con
 - Offline CLI: `python3 scripts/make_reel.py VIDEO PROJECT --words words.json --workers 1`. Requires setup, uses conservative footage treatment, requires a new directory. Add `--plan FILE` for a host-authored indexed plan, `--srt FILE` for supplied subtitles. Offline fallback is not a semantic AI and its contact sheets require visual review.
 
 
-V4 compiler selects the world variant automatically for ten stock IDs. See worlds-v4.md and scenes.md. The semantic plan schema and source preservation remain unchanged.
+V7 compiler selects world variants automatically for every current stock ID. See worlds-v7.md and scenes.md. The semantic plan schema and source preservation remain unchanged.

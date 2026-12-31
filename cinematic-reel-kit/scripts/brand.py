@@ -114,7 +114,7 @@ im=read(a.logo) if a.logo else None;C=[norm(x) for x in a.colors.split(",")] if 
 if im is not None and not a.colors:
     f,al,_=cut(im);n=dominant(f,al);print("COLOURS IN THE LOGO",", ".join(f"{h} {s:.0%}" for h,s in n));C=[h for h,_ in n if lch(h)[1]>.045] or ([] if j["palette"] else [h for h,_ in n])
 D=palette(C) if C else {**dict(accent="#A8431F",light="#FF9A57",color="#A03E1C",dark="#0B0807",cream="#F3EDDF",ink="#0B0A08"),**j["palette"]}
-if C: j["palette"]=D;B["colors"]=C
+if C: j["palette"]=D;j["paletteMode"]="brand";B["colors"]=C
 else: print("no brand colour found: palette left as it is. Pick one from references/scenes.md or ask")
 if im is not None:
     for s in logo(im,D): print("LOGO",s)

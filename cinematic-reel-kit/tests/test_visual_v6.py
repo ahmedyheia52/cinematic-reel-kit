@@ -43,7 +43,7 @@ class VisualTests(unittest.TestCase):
             sc=compile_plan(p,j,rows,plan,'cutout');self.assertEqual(sc[0]['footage'],'card')
             self.assertEqual(sc[0]['composite'],'speaker_card');self.assertNotIn('overlay',sc[0]);self.assertEqual(sc[1]['transition']['before'],.67)
             self.assertTrue(audit(p,j,rows))
-            self.assertEqual(j['editing']['version'],6)
+            self.assertEqual(j['editing']['version'],7)
     def test_bad_layers_rejected(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);j,rows=fixture(p)

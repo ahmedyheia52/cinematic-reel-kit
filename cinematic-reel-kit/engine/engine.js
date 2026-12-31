@@ -1,20 +1,26 @@
 // Data-driven film engine. Reads /project.json, optional /custom.js (extra props), draws any frame: frame(n) -> jpeg data URL
 import {THREE,R,GW,GH,cl,lerp,out3,out5,io,back,mk,PAL,configure3D,prepareScene} from './core3d.js';
-import {PROPS,STORY_SCENES,STORY_CUES,WORLD_PROPS} from './props.js';
+import {PROPS,STORY_SCENES,STORY_CUES,WORLD_PROPS,resolveProp} from './props.js';
+import {WORLD_PROFILES} from './world-profiles.js';
+import {GRADES,paletteFor,captionStyle,captionScrim} from './editing/color.js';
 import {TRANSITIONS,transitionSpec,activeTransition,composite} from './editing/transitions.js';
 import {SHOTS,LIGHTS,directCamera} from './editing/camera.js';
 import {MOTIONS,wordMotion} from './editing/text-motion.js';
 import {OVERLAYS,LAYOUTS,SPEAKER_SHOTS,speakerMotion,brollFrame,drawBroll,decorativeOverlay,speakerComposite,textContrast} from './editing/composition.js';
 const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
+const COLOR_V7=J.paletteMode==='auto_scene'||J.paletteMode==='brand'||J.editing?.version>=7||J.visualStyle==='cinematic_world';
+const paletteLocked=J.paletteMode==='brand'||(J.paletteMode!=='auto_scene'&&Object.keys(J.palette||{}).length>0);
+const themeFor=sc=>COLOR_V7?paletteFor(P,sc.grade||WORLD_PROFILES[resolveProp(sc.prop)]?.grade,paletteLocked):P;
+const dynamicBg=sc=>COLOR_V7||!!(sc.prop||sc.footage||sc.broll);
+if(J.cover?.prop)J.cover.prop=resolveProp(J.cover.prop);
+for(const s of J.scenes||[])if(s.prop)s.prop=resolveProp(s.prop);
 const F=A.fps,TOTAL=A.total;
 if(!Number.isFinite(F)||F<=0||!Number.isInteger(TOTAL)||TOTAL<1||!Array.isArray(A.segs)||!A.segs.length||!Array.isArray(J.scenes)||!J.scenes.length)throw new Error('Invalid project.json: initialize auto and add at least one scene');
 const DRAFT=new URLSearchParams(location.search).get('draft')==='1';configure3D(DRAFT?'draft':J.quality3d||'cinematic',J.visualStyle||'classic_props');
 try{const r=await fetch('/custom.js');if(r.ok)Object.assign(PROPS,(await import('/custom.js')).PROPS)}catch(e){console.error('custom.js: '+e)}
 if(J.keyFont==='brand'){const f=new FontFace('Brand',`url(/${J.brandFont})`,{weight:'100 900'});await f.load();document.fonts.add(f)}
-/* Two-font rule: the caption body and the accent word are always different faces.
-   bodyFont Cairo -> accent Ruqaa, bodyFont Ruqaa -> accent Cairo. The accent is also larger. */
-const BODY=(J.bodyFont==='Ruqaa')?'Ruqaa':'Cairo',KEY=(J.accentFont==='Cairo'||J.accentFont==='Ruqaa')?J.accentFont:(BODY==='Cairo'?'Ruqaa':'Cairo'),KS=KEY=='Ruqaa'?1:.86,AS=Number(J.accentScale)||1.15;
+const KEY={cairo:'Cairo',brand:'Brand'}[J.keyFont]||'Ruqaa',KS=KEY=='Ruqaa'?1:.86;
 /* Phone apps cover the bottom of a reel with the caption and buttons: words stay above SAFE. "safe": false uses the whole frame. */
 const SAFE=J.safe!==false,AR=/[\u0600-\u06FF]/,LAT=/[A-Za-z\u00C0-\u024F]/;
 await Promise.all([300,400,600,700,900].flatMap(w=>[document.fonts.load(w+' 40px Cairo','ملف'),document.fonts.load(w+' 40px Cairo','Ab')]));await document.fonts.load('700 40px Ruqaa','رضا');
@@ -23,26 +29,23 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),ra=(h,a)=>`rgba(${rgb(h
 const lum=h=>{const[r,g,b]=rgb(h).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return r*.2126+g*.7152+b*.0722},con=(a,b)=>{a=lum(a);b=lum(b);return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
 const im=async(u,o)=>createImageBitmap(await(await fetch(u)).blob(),o);
 let LG=null;if(J.logo!==false&&A.logo)LG={d:await im('/logo_dark.png',{resizeHeight:300,resizeQuality:'high'}),l:await im('/logo_light.png',{resizeHeight:300,resizeQuality:'high'})};if(LG){const r=await fetch('/logo_color.png');LG.c=r.ok?await createImageBitmap(await r.blob(),{resizeHeight:300,resizeQuality:'high'}):LG.d}
-/* The supplied mark is white ink. On a light page it would disappear, so logoInk recolours
-   the light-background variant only; dark scenes keep the white mark. */
-async function tintMark(img,hex){const c=mk(img.width,img.height),x=c.getContext('2d');x.drawImage(img,0,0);x.globalCompositeOperation='source-in';x.fillStyle=hex;x.fillRect(0,0,c.width,c.height);return c}
-if(LG&&J.logoInk)LG.l=await tintMark(LG.l,J.logoInk);
 const out=s=>{for(const[a,b,o]of A.segs){if(s*F<b)return(o+Math.max(0,s*F-a))/F}return A.speech/F};
 const src=t=>{const n=t*F;for(const[a,b,o]of A.segs)if(n<o+b-a)return a+Math.max(0,n-o);const e=A.segs.at(-1);return e[1]+(n-A.speech)};
 /* ---- text ---- */
 const ROLE={small:{k:400,s:100},mid:{k:900,s:165},key:{k:900,s:235},huge:{k:900,s:330},accent:{k:900,s:235,ac:1},pill:{k:900,s:145,pill:1}};
-const fnt=(k,s)=>k>700?`700 ${s}px ${KEY}, Cairo`:`${k} ${s}px ${BODY}`;
-function parse(l,bg,sceneStart=0,sceneMotion='classic'){const r=ROLE[l.role||'key']||ROLE.key;const ws=l.t.trim().split(/\s+/).map(q=>{const i=q.lastIndexOf('@');return{t:(i<0?q:q.slice(0,i)).replaceAll('_',' '),at:i<0?null:out(+q.slice(i+1))}});let last=null;for(const w of ws){if(w.at==null)w.at=last??sceneStart;last=w.at}
- const s0=(l.s||r.s)*(r.k>700?KS*AS:1);X.save();X.direction='rtl';X.font=fnt(r.k,s0);let s=s0;const sp=.24;let ms=ws.map(w=>X.measureText(w.t).width),tot=ms.reduce((a,b)=>a+b,0)+sp*s*(ws.length-1);const mx=l.max||920;if(tot>mx){const f=mx/tot;s*=f;ms=ms.map(m=>m*f);tot=mx}X.font=fnt(r.k,s);let up=0,dn=0;for(const w of ws){const m=X.measureText(w.t);up=Math.max(up,m.actualBoundingBoxAscent);dn=Math.max(dn,m.actualBoundingBoxDescent)}X.restore();
+const fnt=(k,s)=>k>700?`${KEY=='Ruqaa'?700:900} ${s}px ${KEY}, Cairo`:`${k} ${s}px Cairo`;
+function parse(l,bg,sceneStart=0,sceneMotion='classic',sc={}){const r=ROLE[l.role||'key']||ROLE.key;const ws=l.t.trim().split(/\s+/).map(q=>{const i=q.lastIndexOf('@');return{t:(i<0?q:q.slice(0,i)).replaceAll('_',' '),at:i<0?null:out(+q.slice(i+1))}});let last=null;for(const w of ws){if(w.at==null)w.at=last??sceneStart;last=w.at}
+ const s0=(l.s||r.s)*(r.k>700?KS:1);X.save();X.direction='rtl';X.font=fnt(r.k,s0);let s=s0;const sp=.24;let ms=ws.map(w=>X.measureText(w.t).width),tot=ms.reduce((a,b)=>a+b,0)+sp*s*(ws.length-1);const mx=l.max||920;if(tot>mx){const f=mx/tot;s*=f;ms=ms.map(m=>m*f);tot=mx}X.font=fnt(r.k,s);let up=0,dn=0;for(const w of ws){const m=X.measureText(w.t);up=Math.max(up,m.actualBoundingBoxAscent);dn=Math.max(dn,m.actualBoundingBoxDescent)}X.restore();
  if(r.pill){up+=s*.13;dn+=s*.13}
  let c,glow=null,pc=null;const dark=bg=='dark';if(r.pill){pc=l.pill||(bg=='color'?(con(P.ink,P.color)>3?P.ink:P.second&&con(P.second,P.color)>2?P.second:P.cream):[P.second,P.accent,P.light].find(c=>c&&con(c,dark?P.dark:P.cream)>(dark?1.8:1.35))||P.accentText);c=con(pc,P.ink)>con(pc,'#F8F2E6')?P.ink:'#F8F2E6'}else if(r.ac){c=bg=='color'?P.onColor||(con(P.ink,P.color)>=3?P.ink:P.light):dark?P.light:P.accentText;glow=dark?ra(P.light,.5):null}else{c=bg=='cream'?P.ink:bg=='color'?P.colorText||'#fff':'#fff';glow=dark&&r.k>700?'rgba(255,255,255,.3)':null}
- return{ws,s,ms,tot,up,dn,motion:l.motion||sceneMotion,k:r.k,rtl:J.dir?J.dir=='rtl':AR.test(l.t),c:l.c||c,glow,pc,slot:l.slot||'top',group:l.group||0,off:l.out!=null?out(l.out):null,strike:l.strike!=null?out(l.strike):null}}
+ if(COLOR_V7){const style=captionStyle(themeFor(sc),bg,r.pill?'pill':r.ac?'accent':'normal',l.c,l.pill,dynamicBg(sc));c=style.text;pc=style.fill;glow=null;}
+ return{ws,s,ms,tot,up,dn,motion:l.motion||sceneMotion,k:r.k,rtl:J.dir?J.dir=='rtl':AR.test(l.t),c:COLOR_V7?c:l.c||c,glow,pc,slot:l.slot||'top',group:l.group||0,off:l.out!=null?out(l.out):null,strike:l.strike!=null?out(l.strike):null}}
 /* Real ink-box stacking: lines can never touch. Returns the free band left for the prop. */
 const TOP0=SAFE?(J.source?262:238):212,GAP=26,BOT0=SAFE?1590:1800,FT=SAFE?1050:1130,FB=SAFE?1590:1760;
 /* Word order as a reader sees it, listed from the line's start edge. English words inside an Arabic line keep their own left-to-right order, and the other way round. */
 function order(ws,rtl){const k=ws.map(w=>AR.test(w.t)?'a':LAT.test(w.t)?'l':/\d/.test(w.t)?'n':'');for(let i=0;i<k.length;i++)if(k[i]=='n'||k[i]=='')k[i]=i&&k[i-1]=='l'&&(k[i]=='n'||k[i+1]=='l')?'l':rtl?'a':(i?k[i-1]:'l');
  const o=[],other=rtl?'l':'a';for(let i=0;i<ws.length;){if(k[i]!=other){o.push(i++);continue}let j=i;while(j<ws.length&&k[j]==other)j++;for(let q=j-1;q>=i;q--)o.push(q);i=j}return o}
-function layout(sc){const L=(sc.lines||[]).map(l=>parse(l,sc.bg,sc._t??0,sc.textMotion||'classic'));const warn=[];let t1=TOP0,b1=BOT0;const card=sc.footage=='card',full=sc.footage=='full',cut=sc.footage=='cutout',combo=LAYOUTS.includes(sc.composite);
+function layout(sc){const L=(sc.lines||[]).map(l=>parse(l,sc.bg,sc._t??0,sc.textMotion||'classic',sc));const warn=[];let t1=TOP0,b1=BOT0;const card=sc.footage=='card',full=sc.footage=='full',cut=sc.footage=='cutout',combo=LAYOUTS.includes(sc.composite);
  const G=[...new Set(L.map(l=>l.group))];
  for(const g of G){const T=L.filter(l=>l.group==g&&l.slot=='top'),B=L.filter(l=>l.group==g&&l.slot=='bottom');
   const fit=(A,room)=>{let h=A.reduce((a,l)=>a+l.up+l.dn+GAP,0);const f=Math.min(1,room/h);if(f<1){if(f<.72)warn.push(`text shrunk to ${Math.round(f*100)}%: shorten or split the scene`);for(const l of A){l.s*=f;l.up*=f;l.dn*=f;l.tot*=f;l.ms=l.ms.map(m=>m*f)}}};
@@ -57,7 +60,7 @@ function drawText(g,L,t){for(const l of L){const ex=l.off!=null?io((t-l.off)/(l.
  l.ws.forEach((w,i)=>{const m=l.ms[i],a=wordMotion(l.motion,t,w.at,l.k>700,!!l.pc);if(a.alpha>0){g.save();g.direction=AR.test(w.t)||(l.rtl&&!LAT.test(w.t))?'rtl':'ltr';g.globalAlpha=a.alpha*(1-ex);const bl=a.blur+ex*(l.motion==='classic'?18:4);if(bl>.4)g.filter=`blur(${bl}px)`;g.translate(mid[i]+a.x,l.y+a.y-ex*(l.motion==='classic'?60:12));g.scale(a.scale,a.scale);if(l.glow&&bl<=.4){g.shadowColor=l.glow;g.shadowBlur=34*a.glow}if(a.reveal<1){g.beginPath();g.rect(l.rtl?m/2-(m+12)*a.reveal:-m/2-6,-l.up-10,(m+12)*a.reveal,l.up+l.dn+20);g.clip();}g.fillStyle=l.c;g.fillText(w.t,0,0);if(l.strike!=null){const q=out5((t-l.strike)/.35),W2=m+28;g.shadowBlur=0;g.fillStyle=P.accentText;g.fillRect(l.rtl?W2/2-W2*q:-W2/2,-s*.34,W2*q,s*.085)}g.restore()}});g.restore()}}
 /* ---- backgrounds ---- */
 const noise=[0,1,2,3].map(index=>{const n=mk(540,960),q=n.getContext('2d'),d=q.createImageData(540,960);let seed=7919+index*1777;for(let i=0;i<d.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0);return n}),BG={};
-function bg(g,m){if(!BG[m]){const b=mk(W,H),q=b.getContext('2d');q.fillStyle=P[m];q.fillRect(0,0,W,H);const r=q.createRadialGradient(540,m=='dark'?1050:820,80,540,960,1250);if(m=='dark'){r.addColorStop(0,ra(P.accent,.36));r.addColorStop(.5,ra(P.accent,.13));r.addColorStop(1,'rgba(0,0,0,.6)')}else{r.addColorStop(0,m=='color'?ra(P.light,.28):'rgba(255,255,255,.35)');r.addColorStop(.55,'rgba(255,255,255,0)');r.addColorStop(1,m=='color'?'rgba(0,0,0,.28)':'rgba(120,95,50,.28)')}q.fillStyle=r;q.fillRect(0,0,W,H);BG[m]=b}g.drawImage(BG[m],0,0)}
+function bg(g,m,p=P){const cache=m+':'+p[m]+':'+p.accent+':'+p.light;if(!BG[cache]){const b=mk(W,H),q=b.getContext('2d');q.fillStyle=p[m];q.fillRect(0,0,W,H);const r=q.createRadialGradient(540,m=='dark'?1050:820,80,540,960,1250);if(m=='dark'){r.addColorStop(0,ra(p.accent,.36));r.addColorStop(.5,ra(p.accent,.13));r.addColorStop(1,'rgba(0,0,0,.6)')}else{r.addColorStop(0,m=='color'?ra(p.light,.28):'rgba(255,255,255,.35)');r.addColorStop(.55,'rgba(255,255,255,0)');r.addColorStop(1,m=='color'?'rgba(0,0,0,.28)':'rgba(120,95,50,.28)')}q.fillStyle=r;q.fillRect(0,0,W,H);BG[cache]=b}g.drawImage(BG[cache],0,0)}
 function beam(g,t,y1,a){g.save();g.globalCompositeOperation='screen';const[r,q,b]=rgb(P.light).map(v=>Math.round(v*.45+140));for(let i=0;i<5;i++){const x=540+(i-2)*26,s=60+i*13,z=g.createLinearGradient(0,-50,0,y1);z.addColorStop(0,`rgba(${r},${q},${b},${a*(.13+.03*Math.sin(t*2+i*2))})`);z.addColorStop(1,`rgba(${r},${q},${b},0)`);g.fillStyle=z;g.beginPath();g.moveTo(x-14,-50);g.lineTo(x+14,-50);g.lineTo(x+(i-2)*90+s*2.4,y1);g.lineTo(x+(i-2)*90-s*2.4,y1);g.fill()}g.restore()}
 function halo(g,y,r,a){if(a<=.01)return;g.save();g.globalCompositeOperation='screen';const q=g.createRadialGradient(540,y,10,540,y,r),c=rgb(P.light).map(v=>Math.round(v*.6+100));q.addColorStop(0,`rgba(${c},${a})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(0,0,W,H);g.restore()}
 /* ---- footage ---- */
@@ -74,25 +77,15 @@ async function loadBroll(s,t){
 let HD=null;if(J.scenes.some(s=>s.footage=='cutout'))HD=await(await fetch('/head.json')).json();
 /* The picture moves in a little on the scene's key word, like a cameraman reacting to it. */
 function punch(sc,u){if(sc.punch===false||J.punch===false)return 1;if(sc._p===undefined){const l=sc._l.L.find(l=>l.k>700&&!l.group)||null,at=typeof sc.punch=='number'?out(sc.punch):l?l.ws[0].at:null;sc._p=at==null||at-sc._t<.35?null:at-sc._t}return sc._p==null?1:1+(J.calm?.035*io((u-sc._p)/1.1):.075*out5((u-sc._p+.05)/.4))}
-/* The clip at its own size. If it covers the frame nothing is added; any gap is filled with one solid
-   colour whose edge dissolves into the clip. Never a blur or a repeated image. */
-function page(g,b,u,sc){const s=sc.scale||1,w=1080*s,h=w*(b.height/b.width),z=1+cl(u,0,6)*.008,fill=sc.fill||(sc.bg=='cream'?(P.page||P.cream):P.dark),d=rgb(fill);
- const fx=sc.focusX!=null?cl(sc.focusX,0,1):.5,x=540-w*z/2-(w*z-1080)*(fx-.5)*1.0,y0=(sc.y!=null?sc.y:0),y=y0+h*(1-z)/2,gapB=y+h*z<1917,gapT=y>3,gapS=w*z<1077;
- g.save();if(gapB||gapT||gapS){g.fillStyle=fill;g.fillRect(0,0,1080,1920)}g.imageSmoothingQuality='high';g.drawImage(b,x,y,w*z,h*z);g.restore();
- if(gapB){const fade=Math.min(280,h*z*.45);const r=g.createLinearGradient(0,y+h*z-fade,0,y+h*z);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.5,`rgba(${d},.55)`);r.addColorStop(1,`rgba(${d},1)`);g.save();g.fillStyle=r;g.fillRect(0,y+h*z-fade,1080,fade+1);g.restore()}
- if(gapT){const tf=Math.min(160,h*z*.3);const r=g.createLinearGradient(0,y,0,y+tf);r.addColorStop(0,`rgba(${d},1)`);r.addColorStop(1,`rgba(${d},0)`);g.save();g.fillStyle=r;g.fillRect(0,y,1080,tf);g.restore()}
- if(gapS){const e=Math.min(120,w*z*.12);let r=g.createLinearGradient(x,0,x+e,0);r.addColorStop(0,`rgba(${d},1)`);r.addColorStop(1,`rgba(${d},0)`);g.save();g.fillStyle=r;g.fillRect(x,0,e,h*z);r=g.createLinearGradient(x+w*z-e,0,x+w*z,0);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(1,`rgba(${d},1)`);g.fillStyle=r;g.fillRect(x+w*z-e,0,e,h*z);g.restore()}}
-function full(g,b,u,sc){const o=sc.full||J.full||{},m=speakerMotion(sc.speakerShot,u,sc._e-sc._t),z=(o.scale||1)*(sc.speakerShot?m.zoom:1+Math.min(6,Math.max(0,u))*.012)*punch(sc,u),dy=o.y||0,dx=(o.x||0)+m.x;g.fillStyle=P.dark;g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';{const ar=b.width/b.height,far=W/H;let dw,dh;if(ar>far){dh=H*z;dw=dh*ar}else{dw=W*z;dh=dw/ar}
-  const fx=sc.focus!=null?cl(sc.focus,0,1):.5,fy=sc.focusY!=null?cl(sc.focusY,0,1):.5;
-  g.drawImage(b,Math.min(0,Math.max(W-dw,-(dw-W)*fx+dx)),Math.min(0,Math.max(H-dh,-(dh-H)*fy+dy)),dw,dh)}const d=rgb(P.dark);const D0=FT-200;let r=g.createLinearGradient(0,D0,0,D0+600);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.36,`rgba(${d},.8)`);r.addColorStop(.6,`rgba(${d},.97)`);r.addColorStop(1,`rgba(${d},1)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
-const back2=m=>con(P.accent,m=='dark'?P.dark:P.cream)>1.3?P.accent:m=='dark'?P.light:P.accentText;
+function full(g,b,u,sc,p=P){const o=sc.full||J.full||{},m=speakerMotion(sc.speakerShot,u,sc._e-sc._t),z=(o.scale||1)*(sc.speakerShot?m.zoom:1+Math.min(6,Math.max(0,u))*.012)*punch(sc,u),dy=o.y||0,dx=(o.x||0)+m.x;g.fillStyle=p.dark;g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(b,Math.min(0,Math.max(W-W*z,540-540*z+dx)),560-560*z+dy,W*z,H*z);const d=rgb(p.dark);const D0=FT-200;let r=g.createLinearGradient(0,D0,0,D0+600);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.36,`rgba(${d},.8)`);r.addColorStop(.6,`rgba(${d},.97)`);r.addColorStop(1,`rgba(${d},1)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
+const back2=(m,p=P)=>con(p.accent,m=='dark'?p.dark:p.cream)>1.3?p.accent:m=='dark'?p.light:p.accentText;
 const CB=A.card||[0,60,1080,1150];
-function card(g,b,u,m,sc){const w=920,h=Math.min(1000,w*CB[3]/CB[2]),x=80,y=790+(1000-h)/2*.6,e=sc.speakerShot?1:out5((u+.12)/.55),z=(sc.speakerShot?1+(speakerMotion(sc.speakerShot,u,sc._e-sc._t).zoom-1)*.45:1+cl(u,0,6)*.008)*punch(sc,u),k=lerp(.9,1,e);g.save();g.translate(540,y+h/2+(1-e)*120);g.scale(k,k);g.translate(-540,-(y+h/2));const o=26*out5((u-.1)/.5);g.fillStyle=m=='color'?P.cream:back2(m);g.beginPath();g.roundRect(x-o,y+o,w,h,40);g.fill();g.save();g.shadowColor=m=='dark'?ra(P.light,.35):'rgba(15,10,6,.42)';g.shadowBlur=60;g.shadowOffsetY=m=='dark'?0:24;g.fillStyle='#111';g.beginPath();g.roundRect(x,y,w,h,40);g.fill();g.restore();g.save();g.beginPath();g.roundRect(x,y,w,h,40);g.clip();g.imageSmoothingQuality='high';const zh=CB[2]*h/w;g.drawImage(b,CB[0],CB[1]+(CB[3]-zh)/2,CB[2],zh,540-w*z/2,y+h/2-h*z/2,w*z,h*z);g.restore();g.strokeStyle=m=='dark'?ra(P.light,.7):'rgba(255,255,255,.75)';g.lineWidth=5;g.beginPath();g.roundRect(x+2,y+2,w-4,h-4,38);g.stroke();g.restore()}
-function cutout(g,b,n,u,m,sc){const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))],s=sc.scale||A.cutScale||1.18,top=sc.headTop||880;let ox=Math.min(0,Math.max(W-W*s,540-h[0]*s)),oy=Math.min(top-HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n??src(sc._t))))][1]*s,0+top);if(1920*s+oy<1920)oy=1920-1920*s;if(m!='dark'){g.fillStyle=m=='color'?P.cream:back2(m);g.beginPath();g.arc(ox+h[0]*s,oy+h[1]*s+400,Math.max(0,400*back((u+.12)/.5)),0,7);g.fill();g.drawImage(b,ox,oy,W*s,H*s)}else{const q=cutout.c||(cutout.c=mk(W,H)),z=q.getContext('2d');z.globalCompositeOperation='copy';z.drawImage(b,ox,oy,W*s,H*s);z.globalCompositeOperation='destination-in';const r=z.createLinearGradient(0,1500,0,1860);r.addColorStop(0,'#000');r.addColorStop(1,'rgba(0,0,0,0)');z.fillStyle=r;z.fillRect(0,0,W,H);g.drawImage(q,0,0)}}
+function card(g,b,u,m,sc,p=P){const w=920,h=Math.min(1000,w*CB[3]/CB[2]),x=80,y=790+(1000-h)/2*.6,e=sc.speakerShot?1:out5((u+.12)/.55),z=(sc.speakerShot?1+(speakerMotion(sc.speakerShot,u,sc._e-sc._t).zoom-1)*.45:1+cl(u,0,6)*.008)*punch(sc,u),k=lerp(.9,1,e);g.save();g.translate(540,y+h/2+(1-e)*120);g.scale(k,k);g.translate(-540,-(y+h/2));const o=26*out5((u-.1)/.5);g.fillStyle=m=='color'?p.cream:back2(m,p);g.beginPath();g.roundRect(x-o,y+o,w,h,40);g.fill();g.save();g.shadowColor=m=='dark'?ra(p.light,.35):'rgba(15,10,6,.42)';g.shadowBlur=60;g.shadowOffsetY=m=='dark'?0:24;g.fillStyle='#111';g.beginPath();g.roundRect(x,y,w,h,40);g.fill();g.restore();g.save();g.beginPath();g.roundRect(x,y,w,h,40);g.clip();g.imageSmoothingQuality='high';const zh=CB[2]*h/w;g.drawImage(b,CB[0],CB[1]+(CB[3]-zh)/2,CB[2],zh,540-w*z/2,y+h/2-h*z/2,w*z,h*z);g.restore();g.strokeStyle=m=='dark'?ra(p.light,.7):'rgba(255,255,255,.75)';g.lineWidth=5;g.beginPath();g.roundRect(x+2,y+2,w-4,h-4,38);g.stroke();g.restore()}
+function cutout(g,b,n,u,m,sc,p=P){const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))],s=sc.scale||A.cutScale||1.18,top=sc.headTop||880;let ox=Math.min(0,Math.max(W-W*s,540-h[0]*s)),oy=Math.min(top-HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n??src(sc._t))))][1]*s,0+top);if(1920*s+oy<1920)oy=1920-1920*s;if(m!='dark'){g.fillStyle=m=='color'?p.cream:back2(m,p);g.beginPath();g.arc(ox+h[0]*s,oy+h[1]*s+400,Math.max(0,400*back((u+.12)/.5)),0,7);g.fill();g.drawImage(b,ox,oy,W*s,H*s)}else{const q=cutout.c||(cutout.c=mk(W,H)),z=q.getContext('2d');z.globalCompositeOperation='copy';z.drawImage(b,ox,oy,W*s,H*s);z.globalCompositeOperation='destination-in';const r=z.createLinearGradient(0,1500,0,1860);r.addColorStop(0,'#000');r.addColorStop(1,'rgba(0,0,0,0)');z.fillStyle=r;z.fillRect(0,0,W,H);g.drawImage(q,0,0)}}
 /* ---- props ---- */
 // V4: opt-in by a compiled autonomous project, or explicitly per scene.
 // V3/manual projects keep the original 75 implementations and framing.
-const worldMode=sc=>!!WORLD_PROPS[sc.prop]&&(!sc.footage||LAYOUTS.includes(sc.composite))&&sc.bg==='dark'&&J.quality3d!=='classic'&&
+const worldMode=sc=>!!WORLD_PROPS[sc.prop]&&(!sc.footage||LAYOUTS.includes(sc.composite))&&(sc.bg==='dark'||COLOR_V7)&&J.quality3d!=='classic'&&
   (sc.visual==='world'||(sc.visual!=='prop'&&J.visualStyle==='cinematic_world'));
 function renderSize(w,h){if(R.domElement.width!==w||R.domElement.height!==h)R.setSize(w,h,false);}
 function worldComposite(g,st,lay){
@@ -100,9 +93,9 @@ function worldComposite(g,st,lay){
   // Soft, local contrast protection independent of geometry. Keep the rest
   // of the portrait camera's world visible; never shrink it to a prop band.
   const t=lay.t1,b=lay.b1,shade='rgba(5,10,9,';
-  if(t>TOP0+40){const e=Math.min(H,t+100),r=g.createLinearGradient(0,0,0,e);
+  if(!COLOR_V7&&t>TOP0+40){const e=Math.min(H,t+100),r=g.createLinearGradient(0,0,0,e);
     r.addColorStop(0,shade+'.88)');r.addColorStop(Math.max(.05,Math.min(.90,(t-15)/e)),shade+'.66)');r.addColorStop(1,shade+'0)');g.fillStyle=r;g.fillRect(0,0,W,e);}
-  if(b<BOT0-20){const a=Math.max(0,b-140),r=g.createLinearGradient(0,a,0,H);
+  if(!COLOR_V7&&b<BOT0-20){const a=Math.max(0,b-140),r=g.createLinearGradient(0,a,0,H);
     r.addColorStop(0,shade+'0)');r.addColorStop(Math.min(.75,Math.max(.05,(b-a+75)/(H-a))),shade+'.72)');r.addColorStop(1,shade+'.94)');g.fillStyle=r;g.fillRect(0,a,W,H-a);}
   const v=g.createRadialGradient(540,940,650,540,940,1200);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');g.fillStyle=v;g.fillRect(0,0,W,H);g.restore();
 }
@@ -184,35 +177,36 @@ function prop(g,sc,i,t,u,lay){
 /* ---- scenes ---- */
 const SC=J.scenes.map((s,i)=>({bg:'cream',tr:J.calm?'f':['u','l','u','z'][i%4],...s}));SC.forEach((s,i)=>s._t=i?out(s.at):0);if(J.outro){const o=J.outro,s0=(A.speech+Math.round((A.tail||0)*F))/F;SC.push({bg:o.bg||'dark',tr:J.calm?'f':'z',outro:o,at:0,_t:s0,lines:[]})}
 SC.forEach((s,i)=>{s._e=SC[i+1]?SC[i+1]._t:TOTAL/F;s._l=layout(s)});SC.forEach((s,i)=>s._transition=transitionSpec(s,SC[i-1]));
-const DIR={cutout:'p',card:(J.frameset||'q'),full:(J.frameset||'q'),page:'f'};
+const DIR={cutout:'p',card:'q',full:'q'};
 function endcard(g,t,u,o,bg){const S=(x,d=.5)=>out5((u-x)/d);let y=760;const ink=bg=='cream'?P.ink:bg=='color'?P.colorText||'#fff':'#fff';halo(g,820,760,bg=='dark'?.16*S(.05,.8):0);if(LG){const l=bg=='cream'?LG.l:bg=='color'?LG.c:LG.d,k=Math.min(620/l.width,430/l.height)*lerp(.82,1,S(.05,.7)),p=S(.05);g.save();g.globalAlpha=p;if(p<.9)g.filter=`blur(${(1-p)*20}px)`;g.imageSmoothingQuality='high';g.drawImage(l,540-l.width*k/2,y-l.height*k/2,l.width*k,l.height*k);g.restore();y+=Math.min(620/l.width,430/l.height)*l.height/2+70}
  g.save();g.textAlign='center';g.textBaseline='middle';const one=(tx,z,x0,col,box)=>{if(!tx)return;const p=S(x0);g.font=fnt(900,z);let w=g.measureText(tx).width;if(w>860){z*=860/w;g.font=fnt(900,z);w=860}y+=z*.75;if(p>0){g.save();g.globalAlpha=p;g.translate(540,y+(1-p)*50);g.direction=AR.test(tx)?'rtl':'ltr';if(box){g.fillStyle=box;g.beginPath();g.roundRect(-w/2-34,-z*.78,w+68,z*1.56,z*.3);g.fill()}g.fillStyle=col;g.fillText(tx,0,z*.05);g.restore()}y+=z*.95+22};
  const pl=bg=='color'?P.ink:[P.second,P.accent,P.light].find(c=>c&&con(c,bg=='cream'?P.cream:P.dark)>1.8)||P.light;one(o.cta,104,.3,ink);one(o.handle,60,.5,con(pl,P.ink)>con(pl,'#F8F2E6')?P.ink:'#F8F2E6',pl);g.restore()}
 function scene(g,i,t,visualOnly=false,footageTime=t){
  const s=SC[i]||i,u=t-s._t,n=s._n??src(footageTime),combo=LAYOUTS.includes(s.composite);
- g.save();g.filter='none';g.globalAlpha=1;bg(g,s.bg);
+ g.save();g.filter='none';g.globalAlpha=1;const theme=themeFor(s);bg(g,s.bg,theme);
  if(s.outro){endcard(g,t,u,s.outro,s.bg);g.restore();return;}
  const f=DIR[s.footage]&&get(DIR[s.footage],n),clip=s.broll&&BC.get(bk(s,t));
  if(clip)drawBroll(g,clip,W,H);
  if(s.beam&&!s.prop)beam(g,t,1700,1);
- if(!combo&&f){if(s.footage==='full')full(g,f,u,s);else if(s.footage==='card')card(g,f,u,s.bg,s);else if(s.footage==='page')page(g,f,u,s);else cutout(g,f,n,u,s.bg,s);}
- if(s.prop)prop(g,s,s.cover?'cover':i,t,u,s._l);
- if(s.overlay)decorativeOverlay(g,s.overlay,t,W,H,P.light);
+ if(!combo&&f){if(s.footage==='full')full(g,f,u,s,theme);else if(s.footage==='card')card(g,f,u,s.bg,s,theme);else cutout(g,f,n,u,s.bg,s,theme);}
+ if(s.prop){const old={...PAL};Object.assign(PAL,theme);try{prop(g,s,s.cover?'cover':i,t,u,s._l);}finally{Object.assign(PAL,old);}}
+ if(s.overlay)decorativeOverlay(g,s.overlay,t,W,H,theme.light);
  if(combo&&f){
    const head=HD?.[Math.max(0,Math.min(HD.length-1,Math.round(n)))];
-   speakerComposite(g,f,s.composite,W,H,{head,light:P.light,motion:speakerMotion(s.speakerShot,u,s._e-s._t),crop:CB});
+   speakerComposite(g,f,s.composite,W,H,{head,light:theme.light,motion:speakerMotion(s.speakerShot,u,s._e-s._t),crop:CB});
  }
- if(combo||s.broll)textContrast(g,W,H);
+ if(!COLOR_V7&&(combo||s.broll))textContrast(g,W,H);
  g.restore();if(!visualOnly)overlay(g,s,t);
 }
 function overlay(g,s,t){if(s.outro)return;g.save();
+ if(COLOR_V7&&dynamicBg(s))captionScrim(g,s._l.L,captionStyle(themeFor(s),s.bg,'normal',null,null,true),H,W);
  const right=J.logoCorner=='right',ly=SAFE?84:62;if(LG&&J.cornerLogo!==false){const l=s.bg=='cream'?LG.l:s.bg=='color'?LG.c:LG.d,h0=J.logoH||124,k=Math.min(h0/l.height,300/l.width),w=k*l.width,h=k*l.height;g.imageSmoothingQuality='high';g.drawImage(l,right?W-58-w:58,ly+(h0-h)/2,w,h)}
  if(J.source){g.direction='ltr';g.font='600 26px Cairo';g.fillStyle=s.bg=='cream'||(s.bg=='color'&&P.colorText==P.ink)?'rgba(11,10,8,.7)':'rgba(255,255,255,.78)';if(SAFE){g.textAlign=right?'right':'left';if(s.bg=='dark'){g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8}g.fillText(J.source,right?W-62:62,LG?ly+(J.logoH||124)+40:ly+40);g.shadowBlur=0}else{g.textAlign='center';g.fillText(J.source,540,1880)}}drawText(g,s._l.L,t);g.restore()}
 const a1=mk(W,H),b1=mk(W,H),ag=a1.getContext('2d',{willReadFrequently:true}),bgx=b1.getContext('2d',{willReadFrequently:true}),mx=mk(W,H),mg=mx.getContext('2d',{willReadFrequently:true}),PRE=.16,POST=.26;
 /* cover image: a still with its own words, "cover": {"at": 12.3, "bg":"dark", "footage":"full", "lines":[...]} */
 window.cover=async()=>{const c={bg:'dark',tr:'u',lines:[],...J.cover,cover:1,punch:false,_q:J.cover.q??1.6};c._t=0;c._l=layout(c);if(ST.has('cover')){disposeProp(ST.get('cover'));ST.delete('cover');}for(const l of c._l.L){l.off=null;for(const w of l.ws)w.at=-9}const t=J.cover.u??2.5,keep=SC.length;SC.push(c);const d=DIR[c.footage],n=(c.at||0)*F;if(d)await load(d,n);if(c.broll)await loadBroll(c,t);c._n=n;X.save();scene(X,keep,t);X.restore();SC.pop();return{u:cv.toDataURL('image/jpeg',.95),warn:c._l.warn}};
-window.TRANSITIONS=TRANSITIONS;window.SHOTS=SHOTS;window.MOTIONS=MOTIONS;window.TOTAL=TOTAL;window.PROPS=Object.keys(PROPS);window.WORLD_PROPS=Object.keys(WORLD_PROPS);window.STORY_SCENES=STORY_SCENES;window.STORY_CUES=STORY_CUES;
-window.INFO=SC.map((s,i)=>({i:i+1,start:+s._t.toFixed(2),end:+s._e.toFixed(2),footage:s.footage||(s.outro?'endcard':''),prop:s.prop||'',transition:s._transition?.type||(i?s.tr:(s.transition?.type||s.transition||"hard_cut")),transitionDuration:s._transition?+(s._transition.pre+s._transition.post).toFixed(3):i?.42:0,transitionBefore:s._transition?.pre??(i?.16:0),transitionAfter:s._transition?.post??(i?.26:0),camera:s.camera||'',broll:s.broll||'',composite:s.composite||'',overlay:s.overlay||'',speakerShot:s.speakerShot||'',warn:[
+window.TRANSITIONS=TRANSITIONS;window.SHOTS=SHOTS;window.MOTIONS=MOTIONS;window.TOTAL=TOTAL;window.PROPS=Object.keys(PROPS);window.WORLD_PROPS=Object.keys(WORLD_PROPS);window.WORLD_PROFILES=WORLD_PROFILES;window.STORY_SCENES=STORY_SCENES;window.STORY_CUES=STORY_CUES;
+window.INFO=SC.map((s,i)=>({i:i+1,grade:s.grade||WORLD_PROFILES[s.prop]?.grade||'',start:+s._t.toFixed(2),end:+s._e.toFixed(2),footage:s.footage||(s.outro?'endcard':''),prop:s.prop||'',transition:s._transition?.type||(i?s.tr:(s.transition?.type||s.transition||"hard_cut")),transitionDuration:s._transition?+(s._transition.pre+s._transition.post).toFixed(3):i?.42:0,transitionBefore:s._transition?.pre??(i?.16:0),transitionAfter:s._transition?.post??(i?.26:0),camera:s.camera||'',broll:s.broll||'',composite:s.composite||'',overlay:s.overlay||'',speakerShot:s.speakerShot||'',warn:[
   ...s._l.warn,...(s._transition&&!s._transition.valid?['unknown transition']:[]),...(s._transition&&!Number.isFinite(s._transition.requested)?['invalid transition duration']:[]),...(s.camera&&!SHOTS.includes(s.camera)?['unknown camera']:[]),...((s.cameraMoves||[]).some(m=>!SHOTS.includes(m.to)||!Number.isFinite(m.at)||out(m.at)<s._t||out(m.at)>=s._e)?['unknown camera or invalid camera move']:[]),...(s.lighting&&!LIGHTS.includes(s.lighting)?['unknown lighting']:[]),...(s._l.L.some(l=>!MOTIONS.includes(l.motion))?['unknown text motion']:[]),...(s._e<=s._t?['scene times are not increasing']:[]),...(s._e-s._t<.9?['scene shorter than 0.9s']:[]),
   ...(s.prop&&!PROPS[s.prop]?['unknown prop: '+s.prop]:[]),
   ...(s.prop&&s.footage&&!LAYOUTS.includes(s.composite)?['scene has both footage and prop without composite']:[]),
@@ -230,7 +224,7 @@ window.frame=async n=>{const t=n/F;let i=SC.findLastIndex(s=>t>=s._t);if(i<0)i=0
   const localT=edit?(k===from?Math.min(t,SC[k]._e-1/F):Math.max(t,SC[k]._t)):t;
   if(SC[k].broll)await loadBroll(SC[k],localT);
  }
- X.save();X.globalAlpha=1;if(from<0)scene(X,to,t);else if(edit){scene(ag,from,Math.min(t,SC[from]._e-1/F),true,t);scene(bgx,to,Math.max(t,SC[to]._t),true,t);composite(X,a1,b1,W,H,edit.p,edit.spec,P.light);overlay(X,SC[i],t);}else{scene(ag,from,t);scene(bgx,to,t);const s=SC[to],q=x=>io((x-s._t+PRE)/(PRE+POST)),M=s.tr==='f'?2:12,dt=.022;const gap=Math.abs(q(t+dt*.8)-q(t-dt*.8))/(M-1)*(s.tr=='l'?W:H),sq=Math.max(1,gap);let a2=a1,b2=b1;
+ X.save();X.globalAlpha=1;if(from<0)scene(X,to,t);else if(edit){scene(ag,from,Math.min(t,SC[from]._e-1/F),true,t);scene(bgx,to,Math.max(t,SC[to]._t),true,t);composite(X,a1,b1,W,H,edit.p,edit.spec,themeFor(SC[to]).light);overlay(X,SC[i],t);}else{scene(ag,from,t);scene(bgx,to,t);const s=SC[to],q=x=>io((x-s._t+PRE)/(PRE+POST)),M=s.tr==='f'?2:12,dt=.022;const gap=Math.abs(q(t+dt*.8)-q(t-dt*.8))/(M-1)*(s.tr=='l'?W:H),sq=Math.max(1,gap);let a2=a1,b2=b1;
   if(s.tr!=='z'&&s.tr!=='f'&&sq>1.5){const f=c=>{const v=s.tr=='u',m=mk(v?W:Math.ceil(W/sq),v?Math.ceil(H/sq):H),z=m.getContext('2d');z.imageSmoothingQuality='high';z.drawImage(c,0,0,m.width,m.height);return m};a2=f(a1);b2=f(b1)}X.fillStyle='#000';X.fillRect(0,0,W,H);X.imageSmoothingQuality='high';
   for(let k=0;k<M;k++){const p=q(t+(k/(M-1)-.5)*dt*1.6);X.globalAlpha=1/(k+1);if(s.tr==='f'){mg.globalAlpha=1;mg.drawImage(a1,0,0);mg.globalAlpha=p;mg.drawImage(b1,0,0);X.drawImage(mx,0,0);}else if(s.tr=='z'){mg.globalAlpha=1;const z1=1+p*1.1,zz=1.5-.5*p;mg.drawImage(a1,540-540*z1,960-960*z1,W*z1,H*z1);mg.globalAlpha=cl((p-.35)/.3);mg.drawImage(b1,540-540*zz,960-960*zz,W*zz,H*zz);X.drawImage(mx,0,0)}else if(s.tr=='l'){X.drawImage(a2,p*W,0,W+1,H);X.drawImage(b2,(p-1)*W,0,W+1,H)}else{X.drawImage(a2,0,-p*H,W,H+1);X.drawImage(b2,0,(1-p)*H,W,H+1)}}}
  X.globalAlpha=.055;X.globalCompositeOperation='overlay';X.drawImage(noise[n%4],0,0,W,H);X.restore();if(DRAFT){const c=mk(W/2,H/2),g=c.getContext('2d');g.drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.90);}return cv.toDataURL('image/jpeg',.94)};

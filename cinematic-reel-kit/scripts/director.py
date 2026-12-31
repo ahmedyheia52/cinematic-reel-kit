@@ -29,23 +29,26 @@ THEMES=[
  ('guidance','هدايه هداية هدى نور طريق ضلال guidance light', ['oil_lamp','guidance_compass','two_paths','mosque_arch']),
  ('renewal','توبه توبة رجوع غفران ذنب استغفر تغيير بداية repentance forgiveness', ['footsteps_return','new_page','leaf_regrow','clear_water']),
  ('provision','رزق رزقه رزقك رزقنا زرع سعي حصاد رزقا provision harvest', ['well_water','wheat_growth','palm_dates','bird_provision']),
- ('time','وقت عمر زمن دنيا موت سنين سنوات time life years', ['candle_life','sundial','leaf_fall','sand_time']),
- ('heart','قلب قلوب جبر حزن ألم حب مشاعر heart grief', ['heart_heal','heart_clean','helping_hands','candle_hope']),
+ ('time','وقت عمر زمن دنيا موت سنين سنوات time life years', ['candle_life','sundial','leaf_fall','sand_hourglass']),
+ ('heart','قلب قلوب جبر حزن ألم حب مشاعر heart grief', ['heart_heal','heart_clean','shared_arch','candle_hope']),
  ('water','ماء بحر موج مطر نهر سفينه سفينة water sea rain', ['stream_flow','sailing_boat','rain_drought','ark_storm']),
- ('faith','دعاء صلاه صلاة ذكر تسبيح سجود prayer worship', ['prayer_beads','prayer_rug','prayer_hands','mosque_arch']),
+ ('faith','دعاء صلاه صلاة ذكر تسبيح سجود prayer worship', ['prayer_beads','prayer_rug','prayer_window','mosque_arch']),
  ('stories','بئر كهف قميص قمح سفينه سفينة سلة well cave basket', ['ancient_well','ancient_cave','grain_storage','river_basket']),
 ]
-WORLD_PROPS={'tree_storm','seed_grow','tunnel_light','candle_hope','sunrise_hope','ark_storm','parting_sea','ancient_cave','heart_heal','ancient_well'}
+def _profile_export(name):
+    source=(Path(KIT)/'engine/world-profiles.js').read_text()
+    return json.loads(source.split('export const '+name+' = ',1)[1].split(';',1)[0])
+WORLD_PROFILES=_profile_export('WORLD_PROFILES')
+WORLD_ALIASES=_profile_export('WORLD_ALIASES')
+WORLD_PROPS=set(WORLD_PROFILES)
+
 def die(s):raise ValueError(s)
 def norm(s):
     s=re.sub(r'[\u064b-\u065f\u0670\u0640]','',s.lower())
     return re.sub(r'[^\w]','',s.translate(str.maketrans('أإآىة','ااايه')))
 def tokens(s):return [norm(w) for w in s.split()]
 def props_catalog():
-    s=(Path(KIT)/'engine/props.js').read_text()
-    # Parsing the declared keys is enough for the stock catalogue; runtime
-    # INFO rejects unknown custom assets separately.
-    return set(re.findall(r'^\s*(\w+):story\(',s,re.M)) | set('rock_lift rock_fall shatter chain_break lock door stairs infinity hourglass domino_row towers coins balloon balance water clay gift lantern ring_missing code_glyph paper_flip file_cards wifi browser orbit'.split())
+    return set(WORLD_PROFILES)
 def write(path,obj): Path(path).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding='utf-8')
 def get_words(p,j):
     raw=json.loads((p/'words.json').read_text(encoding='utf-8'))
@@ -105,7 +108,7 @@ def analyze(p,j,rows):
     for a,b in phrase_ranges(rows,end):
         phrases.append({'start':a,'end':b,'at':rows[a]['at'],'text':' '.join(r['word'] for r in rows[a:b])})
     info={'duration':end,'words':rows,'phrases':phrases,'audio':audio,'uncertain_word_indices':uncertain,
-          'catalogue':sorted(props_catalog()),'immersive_worlds':sorted(WORLD_PROPS),'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
+          'catalogue':sorted(props_catalog()),'immersive_worlds':sorted(WORLD_PROPS),'world_profiles':WORLD_PROFILES,'neutral_establishing':['ancient_city','palm_dates','sailing_boat','crescent','olive_branch','mountain_path','sunrise_hope','prayer_window'],'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
     status=p/'transcription_status.json'
     if status.exists():
         from asr_consensus import digest
@@ -121,7 +124,7 @@ def analyze(p,j,rows):
     info['visual_evidence']=visual_evidence(p,j)
     info['broll_catalog']=load_catalog(p)
     write(p/'visual-evidence.json',info['visual_evidence'])
-    info['editorial_options']={'palettes':sorted(PALETTES),'footage':['auto','card','full','cutout','page'],'composites':sorted(LAYOUTS),'overlays':sorted(OVERLAYS),'speaker_shots':sorted(SPEAKER_SHOTS),'camera':sorted(SHOTS),'transitions':sorted(TRANSITIONS),'text_motion':sorted(MOTIONS)}
+    info['editorial_options']={'palettes':sorted(PALETTES),'footage':['auto','card','full','cutout'],'composites':sorted(LAYOUTS),'overlays':sorted(OVERLAYS),'speaker_shots':sorted(SPEAKER_SHOTS),'camera':sorted(SHOTS),'transitions':sorted(TRANSITIONS),'text_motion':sorted(MOTIONS)}
     write(p/'analysis.json',info);return info
 def theme_for(rows):
     w=tokens(' '.join(r['word'] for r in rows))
@@ -165,7 +168,8 @@ def check_plan(plan,rows,catalog,broll=None):
         if b.get('broll') and b['broll'] not in broll:die(f'Beat {i}: unavailable authorized B-roll')
         if 'overlay' in b and b['overlay'] not in OVERLAYS:die(f'Beat {i}: invalid overlay')
         if 'speakerShot' in b and b['speakerShot'] not in SPEAKER_SHOTS:die(f'Beat {i}: invalid speaker shot')
-        if b.get('footage') and b['footage'] not in ('card','full','cutout','page'):die(f'Beat {i}: unsupported footage')
+        if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
+        if b.get('prop'):b['prop']=WORLD_ALIASES.get(b['prop'],b['prop'])
         if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
         for k,choices in [('mood',MOODS),('camera',SHOTS),('lighting',LIGHTS),('textMotion',MOTIONS)]:
             if k in b and b[k] not in choices:die(f'Beat {i}: invalid {k}')
@@ -262,7 +266,7 @@ def compile_plan(p,j,rows,plan,footage):
                 q=rows[(a+e)//2]['at'];s['cameraMoves']=[{'at':q,'to':'detail' if mood=='tension' else 'hero' if mood=='hope' else 'arc'}]
             # Alternate visual compositions without breaking textual order.
             if prop in WORLD_PROPS:
-                s['visual']='world'
+                s['visual']='world';s['grade']=WORLD_PROFILES[prop]['grade']
                 # Full-frame scenery needs modest captions with predictable contrast.
                 for l in s['lines']:
                     l['slot']='bottom' if i%3==2 else 'top'
@@ -281,15 +285,23 @@ def compile_plan(p,j,rows,plan,footage):
             for l in s['lines']:l['slot']='top';l['s']={'small':74,'mid':106,'accent':132}.get(l['role'],105)
         elif not prop and not source:s['textMotion']='fade'
         scenes.append(s);decisions.append({'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing')});previous=s
-    if not j.get('palette'):j['palette']=PALETTES.get(plan.get('palette'),PALETTES['faith'])
-    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':6 if v6 else 4,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
+    if not j.get('palette'):
+        j['palette']=PALETTES.get(plan.get('palette'),PALETTES['faith']);j['paletteMode']='auto_scene'
+    else:j.setdefault('paletteMode','brand')
+    # Speaker/caption-only beats inherit their neighboring world grade for
+    # continuity; no forced symbolic association with each spoken word.
+    last_grade=next((s['grade'] for s in scenes if 'grade' in s),'forest')
+    for s in scenes:
+        if 'grade' in s:last_grade=s['grade']
+        else:s['grade']=last_grade
+    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
     j['scenes']=scenes
     if v6:
         quality=qc_scenes(p,j,rows,decisions);write(p/'director-qc.json',quality)
     first=next((s for s in scenes if s.get('prop')),scenes[0])
     idx=scenes.index(first);a,e=beats[idx]['start'],beats[idx]['end']
     excerpt=' '.join(r['word'] for r in rows[a:min(e,a+4)])
-    j['cover']={'at':first['at'],'bg':'dark','lines':[{'t':excerpt.replace('@','＠'),'role':'accent',**({'s':145} if first.get('prop') in WORLD_PROPS else {})}],**({'prop':first['prop'],'q':1.6,**({'visual':'world'} if first['prop'] in WORLD_PROPS else {})} if first.get('prop') else {'footage':first.get('footage','card')})}
+    j['cover']={'at':first['at'],'bg':'dark','lines':[{'t':excerpt.replace('@','＠'),'role':'accent',**({'s':145} if first.get('prop') in WORLD_PROPS else {})}],**({'prop':first['prop'],'grade':first.get('grade','forest'),'q':1.6,**({'visual':'world'} if first['prop'] in WORLD_PROPS else {})} if first.get('prop') else {'footage':first.get('footage','card')})}
     j.setdefault('device',{});j['device'].setdefault('chat',[])
     save(str(p),j);write(p/'director-decisions.json',{'mode':j['editing']['mode'],'preserved_words':len(rows),'preserved_source_frames':A['frames'],'decisions':decisions})
     return scenes
@@ -311,7 +323,7 @@ def audit(p,j,rows):
     r={'mode':j.get('editing',{}).get('mode'),'scenes':len(sc),'words':len(expected),'caption_words':len(actual),'full_source':A['segs']==[[0,A['speech'],0]],'issues':issues}
     write(p/'director-audit.json',r);print(json.dumps(r,ensure_ascii=False));return not issues
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout','page'],default='auto');a=a.parse_args()
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a=a.parse_args()
     p=Path(a.project).resolve();j=load(str(p));rows=get_words(p,j)
     if a.command=='audit':return 0 if audit(p,j,rows) else 1
     info=analyze(p,j,rows)

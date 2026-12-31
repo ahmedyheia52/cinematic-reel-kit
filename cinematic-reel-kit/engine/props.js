@@ -73,8 +73,10 @@ import {TAU,smooth,rng,cue,phase,safeScale,group,put,sphere,box,cyl,link,curveTu
   torus,sculpt,organic,WOOD,EARTH,LEAF,WATER,lightMat,storyStage,cameraPose,pedestal,
   leafMesh,particles,setParticles,waveSurface,animateWave,lightRings,spreadRings,FX,
   BARK,QUALITY,surfaceMaps,terrainPatch,debris,taperedGeometry,taperedBranch} from './core3d.js';
-export {WORLD_PROPS} from './world3d.js';
-import {oliveTree,poseOlive,mountain,waxFlame,waxBody,sculptHand,woodenHull,pageBlock,inflatedRelief,cloudSprite} from './natural3d.js';
+import {WORLD_PROPS as ORIGINAL_WORLDS} from './world3d.js';
+import {expandWorlds} from './world-expansion.js';
+export {resolveProp} from './world-profiles.js';
+import {oliveTree,poseOlive,mountain,waxFlame,waxBody,woodenHull,pageBlock,inflatedRelief,cloudSprite} from './natural3d.js';
 
 const S=(q,u,at=1,d=1.5,i=0)=>smooth(phase(q,u,i,at,d));
 const E=(u,d=.65)=>safeScale(back(u/d));
@@ -111,7 +113,7 @@ function story(build,draw,config={}){
   if(config.halo)p.halo=(u,q=[],o={})=>{const speed=storySpeed(o);return config.halo(u*speed,Array.from(q||[],v=>v*speed));};
   return p;
 }
-function floor(st,g,r=2.15,m=EARTH()){return pedestal(g,r,-1.58,.27,m);}
+function floor(st,g,r=2.15,m=EARTH()){const base=pedestal(g,r,-1.58,.27,m);base.userData.miniatureBase=true;return base;}
 function floatingDust(st,g,count=70,color=PAL.light){
   const p=particles(g,count,color,.04,18);
   st.dust=p;return p;
@@ -215,7 +217,7 @@ function plantPose(p,k,u,wind=.14){
   p.head.visible=k>.85;p.head.position.copy(p.path.getPointAt(k));p.head.scale.setScalar(safeScale(out3((k-.85)/.15)));p.G.rotation.z=wind*.19*FX.wind(u);
 }
 function crackedGround(p,r=2.1){
-  pedestal(p,r,-1.56,.30,organic(0xa07c52,.97,'earth'));debris(p,r,26,-1.56,3);const cracks=group(p);
+  pedestal(p,r,-1.56,.30,organic(0xa07c52,.97,'earth')).userData.miniatureBase=true;debris(p,r,26,-1.56,3);const cracks=group(p);
   // The clipped Voronoi cells form an irregular parched-earth fracture network.
   const sites=Array.from({length:21},(_,i)=>{const a=i*2.399,t=Math.sqrt((i+.3)/21)*r*.91;return [Math.cos(a)*t,Math.sin(a)*t*.88];});
   const ring=Array.from({length:48},(_,j)=>{const a=j/48*TAU;return [Math.cos(a)*r*.97,Math.sin(a)*r*.89];});
@@ -239,17 +241,15 @@ function rainPose(st,u,k){setParticles(st.rain,(i,a,b,c)=>[(a-.5)*4.1,-1.5+FX.ra
 function birdModel(p,m=ivory()){
   const G=group(p),body=sphere(G,.28,m);body.scale.set(.85,.78,1.65);
   sphere(G,.168,m,0,.09,.38);put(G,new THREE.ConeGeometry(.078,.25,16),copper(),0,.07,.57).rotation.x=Math.PI/2;
-  const wings=[-1,1].map(s=>{const w=group(G);w.position.set(s*.16,.04,-.02);const sh=new THREE.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(s*.83,.53,s*1.25,.02);sh.quadraticCurveTo(s*.5,-.44,0,0);const a=sculpt(w,sh,.055,m,0,0,0,.02);a.rotation.x=-Math.PI/2;return w;});
+  const wings=[-1,1].map(s=>{const w=group(G);w.position.set(s*.16,.04,-.02);const sh=new THREE.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(s*.83,.53,s*1.25,.02);sh.quadraticCurveTo(s*.5,-.44,0,0);const a=sculpt(w,sh,.055,m,0,0,0,.02);a.rotation.x=-Math.PI/2;
+    for(let j=0;j<9;j++){const f=leafMesh(w,organic(0xc7c4b0,.88,'leaf'),.43-j*.016,.075);f.position.set(s*(.34+j*.09),-.015,-.06+j*.021);f.rotation.set(-Math.PI/2,0,s*(1.00+j*.065));}
+    return w;});
   const tail=leafMesh(G,m,.5,.19);tail.position.z=-.4;tail.rotation.x=-Math.PI/2;return {G,wings};
 }
 function birdPose(b,u,flap=1){b.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.18+Math.sin(u*11)*.7*flap));}
 function heartShape(){
   const s=new THREE.Shape();s.moveTo(0,-1.25);s.bezierCurveTo(-.35,-.84,-1.58,-.16,-1.58,.65);s.bezierCurveTo(-1.58,1.6,-.44,1.62,0,.81);s.bezierCurveTo(.44,1.62,1.58,1.6,1.58,.65);s.bezierCurveTo(1.58,-.16,.35,-.84,0,-1.25);return s;
 }
-function handModel(p,left=true,m=organic(0xc6a888,.78,'skin')){
-  return sculptHand(p,left,m);
-}
-
 const SYMBOLIC_PROPS={
   // --- Faith, reflection, prayer ------------------------------------------
   quran_open:story((st,g)=>{
@@ -291,9 +291,17 @@ const SYMBOLIC_PROPS={
     st.roll=cyl(g,.24,.24,2.5,cloth(0x753e29),0,-1.11,-1.8);st.roll.rotation.z=Math.PI/2;
     st.fringe=group(g);for(let i=0;i<29;i++)for(const z of[-1.83,1.83])link(st.fringe,[-1.18+i*.084,-1.38,z],[-1.18+i*.084,-1.4,z+Math.sign(z)*.17],.012,ivory());
   },(st,u,q)=>{const k=S(q,u,.25,1.9),p=st.rug.geometry.attributes.position;for(let i=0;i<p.count;i++){const row=Math.floor(i/2),z=lerp(-1.825,1.825,row/54);const t=cl((z+1.825)/3.65),remain=Math.max(0,t-k);p.setZ(i,z-remain*3.65);p.setY(i,remain>.001?.13+.19*(1-Math.cos(remain*TAU*3)):0);}p.needsUpdate=true;st.rug.geometry.computeVertexNormals();st.roll.position.z=-1.825+3.65*k;st.roll.scale.set(1-k*.8,1,1-k*.8);st.roll.visible=k<.995;st.fringe.visible=k>.98;},{view:{height:6.9,distance:7.4,target:-.8}}),
-  prayer_hands:story((st,g)=>{st.hands=[handModel(g,true),handModel(g,false)];st.hands.forEach((h,i)=>h.position.set(i?.53:-.53,-.5,0));floatingDust(st,g,68);},
-    (st,u,q)=>{const k=S(q,u,.5,1.5);st.hands.forEach((h,i)=>{const s=i?1:-1;h.position.y=-1.25+k*1.10+FX.float(u,.035);h.rotation.set(-.40-.55*k,s*.30,s*(-.2-.24*k));h.scale.setScalar(1.25*E(u));});dustPose(st,u,.54*k);atmospheric(st,u,.65*k);},{view:{height:3.5,target:.12},halo:(u,q)=>.20*S(q,u,.5,1.5)}),
-
+  prayer_window:story((st,g)=>{
+    const wall=organic(0x71665a,.96,'stone'),wood=WOOD();archFrame(g,1.50,1.80,-.16,wall,.54);
+    for(const x of [-1.32,1.32])box(g,.40,3.06,.64,wall,x,-.04,-.14,.08);
+    box(g,2.84,.22,.86,wall,0,-1.40,-.07,.05);
+    st.shutters=[-1,1].map(s=>{const h=group(g);h.position.set(s*1.12,-.05,.17);
+      box(h,1.10,2.46,.12,wood,-s*.54,0,0,.04);for(let i=0;i<10;i++)box(h,.96,.055,.16,wood,-s*.54,-1.04+i*.23,.02,.012);return h;});
+    st.window=put(g,new THREE.PlaneGeometry(2.28,2.48),new THREE.MeshBasicMaterial({color:0xffd6a1,toneMapped:false}),0,-.02,-.48);
+    st.key.position.set(0,.75,.20);floatingDust(st,g,86,0xf2d3a4);
+  },(st,u,q)=>{const k=S(q,u,.5,1.65);st.shutters.forEach((a,i)=>a.rotation.y=(i?1:-1)*1.95*k);
+    st.window.material.color.set(0x6a6559).lerp(new THREE.Color(0xffdeb0),k);dustPose(st,u,.18+.48*k);st.key.intensity=3+22*k;cameraPose(st,u,{height:.95,distance:9.5-.65*k,target:.02});}),
+  
   // --- Patience, hardship, relief -----------------------------------------
   seed_grow:story((st,g)=>{st.cracks=crackedGround(g);st.seed=sphere(g,.18,copper(),0,-1.38,0);st.seed.scale.set(.75,.7,1.4);st.p=plantModel(g,{height:2.9,leaves:8});st.p.G.position.y=-1.55;floatingDust(st,g,45);},
     (st,u,q)=>{const k=S(q,u,.7,3.4);plantPose(st.p,k,u);st.seed.scale.setScalar(safeScale(.95*(1-k)));st.seed.visible=k<.9;dustPose(st,u,.35*k);atmospheric(st,u,.7*k);FX.cameraPush(st,u,.09);},{halo:(u,q)=>.3*S(q,u,.7,3.4)}),
@@ -382,8 +390,17 @@ const SYMBOLIC_PROPS={
     const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.94,0);s.lineTo(.84,1.18);s.closePath();sculpt(g,s,.13,copper(),-.5,-1.2,0,.018);
     st.shadow=group(g);st.shadow.position.y=-1.18;const m=box(st.shadow,.43,.012,1.63,new THREE.MeshBasicMaterial({color:0x382f26,transparent:true,opacity:.62,depthWrite:false}),.3,0,.65,.005);m.rotation.y=.12;st.sun=sphere(g,.24,GLOW(.8));},
     (st,u,q)=>{const k=S(q,u,.5,3.8),a=-1.2+2.4*k;st.sun.position.set(1.6*Math.sin(a),.8+Math.cos(a)*1.0,-.7);st.shadow.rotation.y=-a;st.key.position.copy(st.sun.position);atmospheric(st,u,.85);cameraPose(st,u,{height:4.9,distance:9.2,target:-.65});}),
-  sand_time:story((st,g)=>{st.hands=[handModel(g,true),handModel(g,false)];st.hands.forEach((h,i)=>{h.position.set(i?.33:-.33,1.0,0);h.rotation.set(-1.06,i?-.3:.3,i?.18:-.18);});floor(st,g,1.64,sandstone());st.grains=particles(g,180,0xcda771,.042,62);st.pile=put(g,new THREE.ConeGeometry(.95,.75,64),organic(0xc29d64),0,-1.55,0);},
-    (st,u,q)=>{const k=S(q,u,.5,3.9);setParticles(st.grains,(i,a,b,c)=>{const t=(u*.42+a)%1;return[(b-.5)*(.12+t*.52),.96-t*2.52,(c-.5)*(.16+t*.54)];},Math.sin(Math.PI*cl(k))*1.0);st.pile.scale.set(safeScale(k),safeScale(k),safeScale(k));st.pile.position.y=-1.55+.375*k;atmospheric(st,u,.4);}),
+  sand_hourglass:story((st,g)=>{
+    const brass=GOLD(),wood=WOOD(),glass=mat(0xb8d6d5,0,.18,{transparent:true,opacity:.20,depthWrite:false,side:THREE.DoubleSide});
+    const shape=[[.88,-1.36],[.90,-1.19],[.78,-.78],[.36,-.27],[.065,0],[.36,.27],[.78,.78],[.90,1.19],[.88,1.36]].map(p=>new THREE.Vector2(...p));
+    put(g,new THREE.LatheGeometry(new THREE.SplineCurve(shape).getPoints(84),80),glass);
+    for(const y of [-1.45,1.45]){cyl(g,1.07,1.07,.17,wood,0,y,0);cyl(g,.98,.98,.045,brass,0,y-Math.sign(y)*.10,0);}
+    for(let i=0;i<4;i++){const a=(i+.5)*TAU/4;link(g,[Math.cos(a)*.98,-1.40,Math.sin(a)*.98],[Math.cos(a)*.98,1.40,Math.sin(a)*.98],.043,brass);}
+    st.top=put(g,new THREE.ConeGeometry(.78,1.12,64),organic(0xc7a374,.95,'earth'),0,.75,0);st.top.rotation.z=Math.PI;
+    st.pile=put(g,new THREE.ConeGeometry(.78,.95,64),organic(0xc7a374,.95,'earth'),0,-1.32,0);
+    st.grains=particles(g,105,0xe2c490,.025,62);floatingDust(st,g,36);
+  },(st,u,q)=>{const k=S(q,u,.5,3.9);st.top.scale.setScalar(safeScale(1-k));st.top.position.y=.20+.56*(1-k);st.top.visible=k<.995;
+    st.pile.scale.setScalar(safeScale(k));st.pile.position.y=-1.35+.475*k;setParticles(st.grains,(i,a,b,c)=>[(b-.5)*.066,-((u*.73+a)%1)*1.22,(c-.5)*.066],.85*Math.sin(Math.PI*k));dustPose(st,u,.17);atmospheric(st,u,.42);}),
   dandelion:story((st,g)=>{
     floor(st,g,1.38);curveTube(g,[[0,-1.55,0],[.12,-.2,0],[-.18,.9,0],[0,1.18,0]],.052,LEAF());sphere(g,.22,organic(0x9c8150),0,1.18,0);st.seeds=Array.from({length:50},(_,i)=>{const a=i*2.399,y=1-2*(i+.5)/50,r=Math.sqrt(1-y*y),d=V(Math.cos(a)*r,y,Math.sin(a)*r),p=group(g);link(p,[0,0,0],[0,.40,0],.012,copper());for(let j=0;j<5;j++)link(p,[0,.36,0],[Math.cos(j*TAU/5)*.13,.56,Math.sin(j*TAU/5)*.13],.009,ivory());p.quaternion.setFromUnitVectors(V(0,1,0),d);return {p,d,i};});
   },(st,u,q)=>{const k=S(q,u,.8,3.9);st.seeds.forEach(({p,d,i})=>{const e=cl(k*1.55-rng(i)*.5);p.position.set(d.x*.21+e*(1.2+rng(i)*1.0),1.18+d.y*.21+e*(.7+rng(i+8)*.9)+Math.sin(u*2+i)*.06*e,d.z*.21+e*(rng(i+16)-.5)*1.65);p.rotation.z=Math.atan2(-d.x,d.y)+e*.9;});atmospheric(st,u,.5*k);cameraPose(st,u,{distance:11.1,height:2.2,x:.35*k});}),
@@ -410,8 +427,13 @@ const SYMBOLIC_PROPS={
   heart_clean:story((st,g)=>{
     st.heart=inflatedRelief(g,heartShape(),.88,organic(0xb57552,.78,'stone'));st.soot=Array.from({length:42},(_,i)=>{const a=i*2.399,r=.28+.80*rng(i),m=stone(g,.16+rng(i+5)*.18,Math.cos(a)*r,Math.sin(a)*r+.19,.48,i+4,darkStone());return {m,x:m.position.x,y:m.position.y};});floatingDust(st,g,78);},
     (st,u,q)=>{const k=S(q,u,.6,2.8);st.soot.forEach(({m,x,y},i)=>{const e=out3(k*1.4-i*.008);m.position.set(x*(1+e*.8),y-e*2.2,.48+e*.8);m.scale.setScalar(safeScale(1-e));});st.heart.scale.setScalar(.93*E(u)*(1+.018*Math.sin(u*4)));dustPose(st,u,.45*k);atmospheric(st,u,k*.72);},{halo:(u,q)=>.41*S(q,u,.6,2.8)}),
-  helping_hands:story((st,g)=>{st.a=handModel(g,true);st.b=handModel(g,false);floatingDust(st,g,44);},
-    (st,u,q)=>{const k=S(q,u,.65,1.7),lift=S(q,u,2.4,1.45,1);st.a.position.set(-1.32+.72*k,-.24+lift*.45,0);st.b.position.set(1.25-.71*k,-.87+.60*k+lift*.45,.13);st.a.rotation.set(.45,.3,-Math.PI*.48);st.b.rotation.set(-.23,-.55,Math.PI*.46);st.a.scale.setScalar(1.2*E(u));st.b.scale.setScalar(1.2*E(u));dustPose(st,u,.5*lift);atmospheric(st,u,.66*k);},{halo:(u,q)=>.25*S(q,u,.65,1.7)}),
+  shared_arch:story((st,g)=>{
+    const m=organic(0x9c8c74,.94,'stone');
+    for(const x of [-1.45,1.45])for(let i=0;i<5;i++)box(g,.69,.27,.79,m,x,-1.41+i*.28,0,.045);
+    st.blocks=Array.from({length:13},(_,i)=>{const a=i*Math.PI/12,px=1.44*Math.cos(a),py=-.18+1.44*Math.sin(a),b=box(g,.40,.62,.77,i===6?GOLD():m,px,py,0,.038);b.rotation.z=a-Math.PI/2;return {b,px,py,i};});
+    floatingDust(st,g,52);
+  },(st,u,q)=>{const k=S(q,u,.65,1.7),join=S(q,u,2.4,1.45,1);
+    st.blocks.forEach(({b,px,py,i})=>{const key=i===6,t=key?join:smooth(k*1.46-Math.min(i,12-i)*.078);b.position.set(px*(1+.34*(1-t)),py+(key?1.26:.58)*(1-t),0);b.visible=t>.005;b.scale.setScalar(safeScale(t));});dustPose(st,u,.23+.28*join);atmospheric(st,u,.65*join);}),
   feather_balance:story((st,g)=>{
     floor(st,g,1.35,darkStone());cyl(g,.075,.14,2.8,copper(),0,-.18,0);st.beam=group(g);st.beam.position.y=1.15;box(st.beam,3.5,.13,.15,copper());
     st.pans=[-1,1].map(s=>{const G=group(g);cyl(G,.62,.56,.12,copper(),0,-1.16,0);for(let i=0;i<3;i++){const a=i*TAU/3;link(G,[0,0,0],[Math.cos(a)*.55,-1.13,Math.sin(a)*.55],.018,copper());}return G;});
@@ -472,7 +494,7 @@ const SYMBOLIC_PROPS={
     floor(st,g,1.45,darkStone());const b=sphere(g,1,copper(),0,-.91,0);b.scale.set(1.17,.55,.68);const neck=put(g,new THREE.ConeGeometry(.35,1.0,36),copper(),1.02,-.67,0);neck.rotation.z=-Math.PI/2.8;torus(g,.40,.075,copper(),-1.12,-.82,0);cyl(g,.34,.40,.15,GOLD(),-.15,-.31,0);st.flame=group(g);st.flame.position.set(1.45,-.23,0);waxFlame(st.flame,1.15);st.p=new THREE.PointLight(0xffad55,0,8,2);st.flame.add(st.p);floatingDust(st,g,64);
   },(st,u,q)=>{const k=S(q,u,.9,.85);st.flame.scale.setScalar(safeScale(k*FX.burn(u)));st.flame.rotation.z=.08*Math.sin(u*6);st.flame.visible=k>.001;st.p.intensity=32*k;dustPose(st,u,.58*k);atmospheric(st,u,.6*k);st.G.scale.setScalar(E(u));},{halo:(u,q)=>.6*S(q,u,.9,.85)}),
   mountain_path:story((st,g)=>{
-    floor(st,g,2.15,darkStone());const peak=put(g,new THREE.ConeGeometry(1.84,3.25,7),organic(0x827765),0,.05,0);peak.rotation.y=.2;
+    floor(st,g,2.15,darkStone());const peak=mountain(g,1.84,3.25,19,0x827765);peak.position.y=.05;peak.rotation.y=.2;
     const pts=Array.from({length:90},(_,i)=>{const t=i/89,a=t*TAU*1.2,r=1.84*(1-t)+.11;return [Math.cos(a)*r,-1.49+t*3.14,Math.sin(a)*r];});
     st.path=new THREE.CatmullRomCurve3(pts.map(p=>V(...p)));put(g,new THREE.TubeGeometry(st.path,120,.09,12,false),ivory());st.b=sphere(g,.13,GLOW(.7));st.star=sculpt(g,starShape(.24,5),.08,GOLD(),0,1.93,0,.018);
   },(st,u,q)=>{const k=S(q,u,.5,4.2);st.path.getPointAt(k,st.b.position);st.b.position.y+=.14;st.star.scale.setScalar(safeScale(back((k-.76)/.24)));atmospheric(st,u,k*.76);cameraPose(st,u,{yaw:.35-k*1.0,height:2.9,distance:10.6});},{halo:(u,q)=>.35*S(q,u,.5,4.2)}),
@@ -492,12 +514,12 @@ Object.assign(PROPS,SYMBOLIC_PROPS);
 // Machine-readable catalogue, optional for existing engine.
 // All 25 original keys plus these scenes remain accessible via PROPS[name].
 export const STORY_SCENES=Object.freeze({
-  faith:['quran_open','prayer_beads','mosque_arch','crescent','guidance_compass','prayer_rug','prayer_hands'],
+  faith:['quran_open','prayer_beads','mosque_arch','crescent','guidance_compass','prayer_rug','prayer_window'],
   patience:['seed_grow','tree_storm','rock_obstacle','tunnel_light','candle_hope','rain_drought','butterfly_emerge','sunrise_hope'],
   renewal:['two_paths','footsteps_return','clean_mirror','new_page','leaf_regrow','clear_water'],
   provision:['wheat_growth','bird_provision','well_water','sailing_boat','stream_flow','palm_dates'],
-  time:['leaf_fall','candle_life','sundial','sand_time','dandelion','vanishing_footprints'],
-  heart:['heart_heal','heart_clean','helping_hands','feather_balance','untangle_rope'],
+  time:['leaf_fall','candle_life','sundial','sand_hourglass','dandelion','vanishing_footprints'],
+  heart:['heart_heal','heart_clean','shared_arch','feather_balance','untangle_rope'],
   stories:['ark_storm','ancient_well','torn_shirt','grain_storage','parting_sea','river_basket','ancient_cave','ancient_city'],
   additional:['oil_lamp','mountain_path','olive_branch','bridge_crossing']
 });
@@ -509,16 +531,19 @@ export const STORY_SCENES=Object.freeze({
 // Use each scene with PROPS[name]; no new imports from the engine are required.
 export const STORY_CUES=Object.freeze({
   quran_open:[.55,3.4],prayer_beads:[.6],mosque_arch:[.9],crescent:[.35],
-  guidance_compass:[1.25],prayer_rug:[.25],prayer_hands:[.5],
+  guidance_compass:[1.25],prayer_rug:[.25],prayer_window:[.5],
   seed_grow:[.7],tree_storm:[2.35],rock_obstacle:[1],tunnel_light:[.8],
   candle_hope:[.9],rain_drought:[.65,4.2],butterfly_emerge:[.8,2.15],sunrise_hope:[.65],
   two_paths:[.8],footsteps_return:[.5],clean_mirror:[.65],new_page:[.45,2.3],
   leaf_regrow:[.6,1.9],clear_water:[.9],wheat_growth:[.5],bird_provision:[.5,2.8],
   well_water:[.3,2.05],sailing_boat:[.65],stream_flow:[.55],palm_dates:[.9],
-  leaf_fall:[.7],candle_life:[.85,4.2],sundial:[.5],sand_time:[.5],
+  leaf_fall:[.7],candle_life:[.85,4.2],sundial:[.5],sand_hourglass:[.5],
   dandelion:[.8],vanishing_footprints:[.7],heart_heal:[.65],heart_clean:[.6],
-  helping_hands:[.65,2.4],feather_balance:[.65],untangle_rope:[.7],
+  shared_arch:[.65,2.4],feather_balance:[.65],untangle_rope:[.7],
   ark_storm:[2.4],ancient_well:[.55],torn_shirt:[.8],grain_storage:[.5,3.75],
   parting_sea:[.75],river_basket:[.45],ancient_cave:[1],ancient_city:[.6],
   oil_lamp:[.9],mountain_path:[.5],olive_branch:[.55],bridge_crossing:[.6,2.85]
 });
+
+// V7: each stock subject has a fully framed environment.
+export const WORLD_PROPS=expandWorlds(PROPS, ORIGINAL_WORLDS);

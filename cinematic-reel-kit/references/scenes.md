@@ -22,8 +22,7 @@
 
 - **All times are seconds in the source clip**, even after cuts. `word@time` is when it is spoken. A word without a time appears with the one before it (at scene start for the first word). Use `_` for a space inside one word group.
 - `at`: scene start, about 0.1 s before its first word. `bg`: `cream`, `dark`, `color`. `tr` (how this scene enters): `u` up, `l` side, `z` zoom.
-- `footage`: `full` (always `bg: dark`), `card`, `cutout` (options `scale`, `headTop`), `page` (options `scale`, `y`, `fill`).
-  `page` keeps the clip at its own size and aspect on one solid colour: if the clip covers the frame nothing is added, and if it leaves a gap the solid fills it and dissolves into the clip so the screen is never split. Never a blur and never a repeated copy of the clip. Prepare its footage with `prep_footage.py PROJECT --fit` so the source keeps its own framing. Legacy scenes have footage or a prop, not both. V6 explicitly supports compositing with speaker_card / speaker_cutout and one prop or authorized B-roll background; see director-v6.md.
+- `footage`: `full` (always `bg: dark`), `card`, `cutout` (options `scale`, `headTop`). Legacy scenes have footage or a prop, not both. V6 explicitly supports compositing with speaker_card / speaker_cutout and one prop or authorized B-roll background; see director-v6.md.
 - Line options: `role`, `slot` (`top` default, `bottom`), `s` size, `strike` time (line through it), `out` time (disappears), `group` 0/1 (two sets of lines sharing the space one after the other: give the first set `out`).
 - Roles: `small` light connecting words, `mid`, `key` main word, `huge` one or two short words, `accent` main word in colour, `pill` in a coloured box. Typical scene: small + key or accent + pill.
 - **English or mixed lines**: write words in normal reading order. A line with Arabic runs right to left and keeps English phrases inside it in English order; a line with no Arabic runs left to right.
@@ -89,7 +88,7 @@ For a calm visual style use `"calm": true`.
 | crescent | moon, time, Ramadan | 0 reveal |
 | guidance_compass | guidance, finding direction | 0 align |
 | prayer_rug | prayer | 0 unroll |
-| prayer_hands | supplication | 0 open |
+| prayer_window | opening shutters and warm window light; quiet prayer atmosphere | 0 open |
 | seed_grow | patience, gradual growth | 0 grow |
 | tree_storm | resilience, hardship passes | 0 storm subsides |
 | rock_obstacle | overcoming a barrier | 0 move aside |
@@ -113,12 +112,12 @@ For a calm visual style use `"calm": true`.
 | leaf_fall | transience | 0 fall |
 | candle_life | passing of life | 0 burn, 1 fade |
 | sundial | time | 0 shadow movement |
-| sand_time | time slipping away | 0 pour |
+| sand_hourglass | glass hourglass, moving sand | 0 pour |
 | dandelion | letting go | 0 disperse |
 | vanishing_footprints | passing traces | 0 wash away |
 | heart_heal | healing a broken heart | 0 join |
 | heart_clean | purification of the heart | 0 cleanse |
-| helping_hands | kindness, support | 0 reach, 1 lift |
+| shared_arch | joined stone arch; support and connection | 0 assemble, 1 keystone |
 | feather_balance | justice, weighing deeds | 0 weigh |
 | untangle_rope | a difficult problem resolved | 0 untangle |
 | ark_storm | rescue through a storm, symbolic ark | 0 storm subsides |
@@ -155,10 +154,10 @@ Three tones and one accent. `light` is the accent as it glows on black.
 - Business, tech: #1F4FD8, #7FA6FF, #173CA6, dark #070A12
 
 ## V3 additions
-The same 75 stock prop IDs are retained. The autonomous director now adds explicit scene entrance `transition` objects, `camera`, `cameraMoves`, `lighting`, and word-intact `textMotion` (also per line). Legacy scene JSON remains supported. For the complete new workflow and schema, read [directing.md](directing.md). The assistant authors indexed editorial choices; captions and source-time ranges are compiled from the verified transcript rather than manually rewritten.
+75 current stock prop IDs are available (three old IDs migrate to hand-free replacements). The autonomous director now adds explicit scene entrance `transition` objects, `camera`, `cameraMoves`, `lighting`, and word-intact `textMotion` (also per line). Legacy scene JSON remains supported. For the complete new workflow and schema, read [directing.md](directing.md). The assistant authors indexed editorial choices; captions and source-time ranges are compiled from the verified transcript rather than manually rewritten.
 
 ## V4: world-scale illustrations
-V4 introduces ten immersive replacements under the same IDs; all 75 old prop implementations remain available. The new full portrait renders do not use the floating pedestal or prop-band auto-framing. The V4 compiler chooses the immersive implementation on dark standalone prop shots. Use `visual:"prop"` per scene or `visualStyle:"classic_props"` to keep traditional layouts; `quality3d:"classic"` also falls back. Older V3 projects lacking the new flag are unchanged. Never overlay a dense landscape on live footage.
+V7 makes every one of the 75 current IDs available as an immersive world. The original 10 worlds remain, and 65 subjects now have built-out environmental sets. The V7 compiler sets visual:"world" and an appropriate grade automatically. Three old hand IDs map to replacements rather than rendering hands. Explicit visual:"prop", visualStyle:"classic_props" or quality3d:"classic" retain legacy miniature framing but still use hand-free replacements. See worlds-v7.md. Use cinematic compositions only with intentional speaker/card/cutout placement.
 
 | ID | Visual language / shot ideas |
 |---|---|

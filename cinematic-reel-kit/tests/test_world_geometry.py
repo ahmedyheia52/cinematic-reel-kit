@@ -8,7 +8,7 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--export');a=parser.parse_args()
     with tempfile.TemporaryDirectory() as name:
         d=pathlib.Path(name)
-        for f in ['core3d.js','natural3d.js','world3d.js','props.js']:
+        for f in ['core3d.js','natural3d.js','world3d.js','world-profiles.js','world-expansion.js','props.js']:
             shutil.copyfile(ROOT/'engine'/f,d/f)
         shutil.copyfile(ROOT/'engine/editing/camera.js',d/'camera.js')
         shutil.copyfile(ROOT/'vendor/three/build/three.module.js',d/'three.js')

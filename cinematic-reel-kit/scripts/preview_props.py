@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 LABELS={
 'tree_storm':'الصبر على البلاء','seed_grow':'الصبر','quran_open':'تدبر','prayer_beads':'الذكر',
-'prayer_rug':'الصلاة','prayer_hands':'الدعاء','mosque_arch':'الطمأنينة','crescent':'الهلال',
+'prayer_rug':'الصلاة','prayer_window':'الدعاء','shared_arch':'المساندة','sand_hourglass':'مرور الوقت','mosque_arch':'الطمأنينة','crescent':'الهلال',
 'heart_heal':'جبر القلب','heart_clean':'صفاء القلب','ark_storm':'النجاة','parting_sea':'الفرج',
 'river_basket':'التوكل','well_water':'الرزق','candle_hope':'الأمل','rain_drought':'بعد الجفاف',
 'wheat_growth':'السعي','sunrise_hope':'بعد العسر','guidance_compass':'الهداية','leaf_fall':'مرور العمر',
@@ -32,7 +32,7 @@ def project(names,duration,quality,explicit=False,legacy=False):
         o={'at':at,'bg':'dark','prop':name,'lines':lines}
         if explicit:o['cues']=[at+min(.65,duration*.25)]
         sc.append(o)
-    return {'visualStyle':'classic_props' if legacy else 'cinematic_world','quality3d':quality,'calm':True,'palette':PALETTE,'keyFont':'ruqaa','scenes':sc,
+    return {'visualStyle':'classic_props' if legacy else 'cinematic_world','quality3d':quality,'calm':True,'palette':PALETTE,'paletteMode':'auto_scene','keyFont':'ruqaa','scenes':sc,
             'cover':{'at':0,'bg':'dark','prop':'tree_storm','q':1.6,'lines':[{'t':'الصبر على البلاء','role':'accent'}]},
             'auto':{'fps':f,'fpsFrac':str(f),'segs':[[0,n,0]],'speech':n,'total':n,'frames':n,'tail':0}}
 

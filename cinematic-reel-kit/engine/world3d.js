@@ -267,3 +267,5 @@ export const WORLD_PROPS={
    st.rope=cyl(g,.022,.022,1,organic(0x97815f,.96,'cloth'));air(st,22,63);
  },(st,u,q)=>{const k=qphase(q,u,.55,2.8),y=1.52-2.45*k;st.bucket.position.set(0,y,0);st.bucket.rotation.y=.33*Math.sin(u*2);st.rope.position.y=(y+3.4)/2;st.rope.scale.y=3.4-y;sun(st,.55);airPose(st,u,.27);camera(st,[3.1-.6*k,3.1+.25*k,6.4],[0,-.58,0]);},[0,-.62,0])
 };
+
+export {terrain,scatter,sculptedStone,distantRidges,rockCliffs,crackField,blockBatch,ocean,waves};

@@ -106,26 +106,6 @@ export function waxBody(parent,height,m=organic(0xdacead,.8,'wax')){
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),y=p.getY(i),v=1+.017*Math.sin(a*7+y*4)+.013*Math.sin(a*13-y*5);p.setXYZ(i,x*v,y,z*v);}g.computeVertexNormals();return put(parent,g,m,0,height/2,0);
 }
 
-// Continuous sculpted fingers and a curved palm. Deliberately stylized, so
-// scenes work at thumbnail size without claiming anatomical realism.
-export function sculptHand(parent,left=true,skin=organic(0xc9ab85,.77,'skin')){
-  const G=group(parent),s=left?-1:1,p=sphere(G,.47,skin,0,-.015,0);p.scale.set(.68,.92,.33);
-  const palmHeel=sphere(G,.23,skin,s*.145,-.18,.035);palmHeel.scale.set(.72,1.05,.65);
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*.147,len=[.46,.67,.72,.57][i],tilt=(i-1.5)*.036,rad=.077-(i===0?.005:0);
-    const pts=[[x,.29,0],[x+tilt*.45,.38+len*.34,.035],[x+tilt,.34+len*.78,.11],[x+tilt,.29+len,.20]];
-    taperedBranch(G,pts,[rad,rad*.93,rad*.78,rad*.61],skin,{segments:20,sides:12,rough:.015,seed:i});
-    const tip=sphere(G,rad*.61,skin,...pts[3]);tip.scale.set(.95,1.05,1);
-    // Fingernails are small, rounded and follow the finger instead of being
-    // rectangular blocks; same understated monochrome sculptural treatment.
-    const nail=sphere(G,rad*.51,organic(0xd6bea1,.66,'skin'),pts[3][0],pts[3][1]-.035,pts[3][2]-.036);nail.scale.set(.88,1.28,.25);
-  }
-  const thumb=[[s*.19,-.15,.035],[s*.31,-.035,.06],[s*.42,.13,.12],[s*.44,.24,.20]];
-  taperedBranch(G,thumb,[.125,.10,.083,.057],skin,{segments:20,sides:12,rough:.025});sphere(G,.057,skin,...thumb[3]);
-  const sleeve=box(G,.39,.46,.25,organic(0x303b35,.94,'cloth'),0,-.55,0,.09);
-  const rim=box(G,.42,.08,.28,organic(0x493f33,.88,'cloth'),0,-.35,0,.035);return G;
-}
-
 // Curved hull, with narrow wood strakes following the same cross-section.
 export function woodenHull(parent,{width=.68,length=1.35,depth=.43,seed=1}={}){
   const ps=[],uv=[],idx=[],S=24,L=42,wood=WOOD();
