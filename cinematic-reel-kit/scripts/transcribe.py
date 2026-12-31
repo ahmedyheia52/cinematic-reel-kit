@@ -1,116 +1,204 @@
-"""STEP 2. Words with their start times.
-python3 transcribe.py PROJECT [--lang ar] [--hint "names and terms"]     first draft: word@seconds, a ? marks words the model doubts. Saves words.json
-python3 transcribe.py PROJECT --text right.txt      puts YOUR correct wording on the timing. right.txt holds the exact words as spoken, one phrase per line, any repeated take included
-python3 transcribe.py PROJECT --srt subs.srt        no speech model: spreads the subtitle words over their own times
-python3 transcribe.py PROJECT --file check.wav      listen to the final mix instead of the source"""
-import sys,re,json,wave,argparse,difflib,numpy as np
-from common import *
-a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--lang",default="ar");a.add_argument("--hint");a.add_argument("--text");a.add_argument("--srt");a.add_argument("--file",default="a.wav");a=a.parse_args();p=a.p
-def norm(w):
-    w=re.sub(r"[\u064b-\u0652\u0670\u0640]","",w.lower());w=re.sub(r"[^\w]","",w)
-    for x,y in(("أ","ا"),("إ","ا"),("آ","ا"),("ة","ه"),("ى","ي"),("ؤ","و"),("ئ","ي")): w=w.replace(x,y)
-    return w
-def snap(T):
-    """Speech models start the first word after a pause too early. Move such times to where the voice really starts, then spread words that land together."""
-    w=wave.open(f"{p}/{a.file}");x=np.frombuffer(w.readframes(w.getnframes()),np.int16).astype(np.float32)/32768;h=160;e=np.sqrt(np.convolve(x**2,np.ones(480)/480,"same"))[::h];d=20*np.log10(e+1e-6);lo,hi=np.percentile(d,5),np.percentile(d,80)
-    T=[t+.1 for t in T]   # the model marks words slightly early
-    if hi-lo<18: return T   # music or hum under the voice: no silence to measure
-    on=d>lo+.55*(hi-lo);on=np.convolve(on,np.ones(5),"same")>=3;n=len(on);O=[]
-    for t in T:
-        i=min(n-1,max(0,int(t*100)))
-        k=i
-        while k<min(n,i+16) and on[k]: k+=1          # tail of the previous word, then silence = the word has not started yet
-        if k<i+16 and not on[k:k+14].any():
-            while k<n and not on[k:k+12].all(): k+=1
-            t=k/100 if k<n else t
-        O.append(t)
-    for i in range(len(O)-2,-1,-1): O[i]=min(O[i],O[i+1])
-    i=0
-    while i<len(O):
-        k=i
-        while k+1<len(O) and O[k+1]-O[i]<.03: k+=1
-        if k>i:
-            m=k-i+1;end=O[k+1] if k+1<len(O) else O[i]+.22*m;step=min(.3,(end-O[i])/m)
-            for z in range(m): O[i+z]=O[i]+step*z
-        i=k+1
-    return O
-def force(P,t0,good):
-    """Forced alignment: the model is given the right words and only has to say when each one is spoken."""
-    from faster_whisper import WhisperModel
-    from faster_whisper.tokenizer import Tokenizer
-    from faster_whisper.audio import pad_or_trim
-    m=WhisperModel(WHISPER,device="cpu",compute_type="int8",cpu_threads=os.cpu_count() or 2,local_files_only=True);tok=Tokenizer(m.hf_tokenizer,True,task="transcribe",language=a.lang)
-    w=wave.open(f"{p}/{a.file}");x=np.frombuffer(w.readframes(w.getnframes()),np.int16).astype(np.float32)/32768;st=[];c=0;out_=list(t0);ok=[False]*len(t0)
-    for l in P: st.append(c);c+=len(l)
-    i=0
-    while i<len(P):
-        k=i+1
-        while k<len(P) and t0[st[k]]-t0[st[i]]<20 and sum(len(z)+1 for l in P[i:k+1] for z in l)<260: k+=1
-        A=max(0,t0[st[i]]-.4);B=t0[st[k]]+.1 if k<len(P) else len(x)/16000;s=x[int(A*16000):int(min(B,A+29.5)*16000)];ws=[z for l in P[i:k] for z in l]
-        f=m.feature_extractor(s);T=tok.encode(" "+" ".join(ws));al=m.find_alignment(tok,[T],m.encode(pad_or_trim(f)),min(f.shape[-1],int(len(s)/160)))[0];o=[]
-        for q in al:
-            if q["word"].startswith(" ") or not o: o.append([q["word"].strip(),q["start"]+A,q["probability"]])
-            else: o[-1][0]+=q["word"]
-        o=[z for z in o if z[0]]
-        if len(o)==len(ws):
-            for n,z in enumerate(o):
-                g=st[i]+n;b=t0[g];ok[g]=z[2]>.05
-                out_[g]=max(z[1],b) if good[g] and abs(z[1]-b)<1 else z[1]   # after a pause the free pass is right, inside a phrase both agree
-        i=k
-    return out_,ok
-def show(L):
-    for l in L: print(" ".join(f"{w}@{t:.2f}"+("?" if q else "") for w,t,q in l))
-if a.srt:
-    T=lambda s:sum(float(x)*m for x,m in zip(s.replace(",",".").split(":"),(3600,60,1)));L=[]
-    for b in re.split(r"\n\s*\n",open(a.srt,encoding="utf-8-sig").read().strip()):
-        m=re.search(r"([\d:.,]+)\s*-->\s*([\d:.,]+)",b)
-        if m:
-            w=re.sub(r"<[^>]+>","",b[m.end():]).split();s,e=T(m[1]),T(m[2]);c=np.cumsum([0]+[len(x)+1 for x in w]);L.append([(x,s+(e-s)*c[i]/c[-1],True) for i,x in enumerate(w)])
-    show(L)
-    rows=[[w,round(t,3)] for l in L for w,t,_ in l]
-    if not rows: raise SystemExit("No valid subtitle words found in SRT")
-    json.dump(rows,open(f"{p}/words.json","w"),ensure_ascii=False)
-    # Word-level timing is estimated between the supplied subtitle boundaries.
-    json.dump(list(range(len(rows))),open(f"{p}/word_review.json","w"))
-    raise SystemExit
-if a.text and os.path.exists(f"{p}/words.json"): W=json.load(open(f"{p}/words.json"))
-else:
-    from faster_whisper import WhisperModel
-    w=wave.open(f"{p}/{a.file}");x=np.frombuffer(w.readframes(w.getnframes()),np.int16).astype(np.float32)/32768
-    m=WhisperModel(WHISPER,device="cpu",compute_type="int8",cpu_threads=os.cpu_count() or 2,local_files_only=True);s,_=m.transcribe(x,language=a.lang,word_timestamps=True,beam_size=5,condition_on_previous_text=False,vad_filter=True,initial_prompt=a.hint)
-    L=[[(w.word.strip(),float(w.start),w.probability<.5) for w in q.words] for q in s];W=[[w,round(t,2)] for l in L for w,t,_ in l]
-    if not a.text:
-        times=snap([t for l in L for _,t,_ in l]);T=iter(times);show([[(w,next(T),q) for w,_,q in l] for l in L])
-    if a.file=="a.wav" and not a.text:
-        T=times;W=[[w,round(t,3)] for (w,_,q),t in zip((v for l in L for v in l),T)]
-        json.dump(W,open(f"{p}/words.json","w"),ensure_ascii=False)
-        json.dump([i for i,(_,_,q) in enumerate(v for l in L for v in l) if q],open(f"{p}/word_review.json","w"))
-if a.text:
-    P=[l.split() for l in open(a.text,encoding="utf-8").read().splitlines() if l.strip()];Z=[w for l in P for w in l];n,m=len(Z),len(W);A=[norm(z) for z in Z];B=[norm(w) for w,_ in W]
-    S=np.zeros((n+1,m+1));S[1:,0]=-.35*np.arange(1,n+1);S[0,1:]=-.35*np.arange(1,m+1);K=np.zeros((n+1,m+1),int);K[1:,0]=1;K[0,1:]=2
-    for i in range(1,n+1):
-        for k in range(1,m+1): r=difflib.SequenceMatcher(None,A[i-1],B[k-1]).ratio();o=(S[i-1,k-1]+2*r-.7,S[i-1,k]-.35,S[i,k-1]-.35);K[i,k]=int(np.argmax(o));S[i,k]=max(o)
-    t=[None]*n;good=[False]*n;i,k=n,m
-    while i or k:
-        c=K[i,k]
-        if c==0: i-=1;k-=1;t[i]=W[k][1];good[i]=difflib.SequenceMatcher(None,A[i],B[k]).ratio()>.45
-        elif c==1: i-=1
-        else: k-=1
-    idx=[i for i in range(n) if t[i] is not None]
-    for i in range(n):
-        if t[i] is None:
-            l=max([j for j in idx if j<i],default=None);r=min([j for j in idx if j>i],default=None)
-            t[i]=t[l]+(t[r]-t[l])*(i-l)/(r-l) if l is not None and r is not None else (t[l]+.3*(i-l) if l is not None else max(0,t[r]-.3*(r-i)))
-    try: t,ok=force(P,t,good);good=[x or y for x,y in zip(good,ok)]
-    except Exception as e: print("forced alignment skipped:",str(e)[:120])
-    t=snap(t);c=0
-    for l in P:   # a first word stranded far before its own phrase was heard in the pause, not spoken there
-        if len(l)>1 and t[c+1]-t[c]>1.2: t[c]=t[c+1]-min(.45,.09*len(l[0]));good[c]=False
-        c+=len(l)
-    c=0;O=[]
-    for l in P: O.append([(w,t[c+i],not good[c+i]) for i,w in enumerate(l)]);c+=len(l)
-    show(O);print(f"matched {sum(good)}/{n}. A ? here means the time is estimated: check it against the loudness map.")
+"""V5 autonomous transcription: multiple local ASR engines + auditable consensus.
+Usage:
+  transcribe.py PROJECT                       Whisper + Arabic Vosk + optional second Whisper pass
+  transcribe.py PROJECT --lang en              English (provide matching Vosk model)
+  transcribe.py PROJECT --import-candidate FILE.json  add a genuine independently obtained result
+  transcribe.py PROJECT --review-only --import-candidate FILE.json
+  transcribe.py PROJECT --text exact.txt        align independently reviewed wording to evidence
+  transcribe.py PROJECT --srt exact.srt         retain user-supplied wording; mark estimated timings
+  transcribe.py PROJECT --file check.wav      audit the final mix; never overwrites source transcript
+"""
+from __future__ import annotations
+import argparse, os, sys, json, math, re, wave, hashlib, tempfile, shutil
+from pathlib import Path
+from common import HOME, WHISPER
+from asr_consensus import digest,key,aligned,reconcile,review_windows,rewrite_exact,sanitize,apply_audio_review
+from asr_engines import audio_info,normalize_audio,whisper_words,vosk_words,import_words,attempt
 
-    if a.file=="a.wav":
-        json.dump([[w,round(t,3)] for l in O for w,t,_ in l],open(f"{p}/words.json","w"),ensure_ascii=False)
-        json.dump([i for i,(_,_,q) in enumerate(v for l in O for v in l) if q],open(f"{p}/word_review.json","w"))
+def atomic(path,value):
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile('w',encoding='utf-8',dir=path.parent,delete=False) as f:
+        json.dump(value,f,ensure_ascii=False,indent=2,allow_nan=False);tmp=f.name
+    os.replace(tmp,path)
+
+def read_json(path):return json.loads(Path(path).read_text(encoding='utf-8'))
+
+def duration_limit(p,duration,audio_name):
+    # The director's timebase ends on the last encoded source frame.
+    if audio_name=='a.wav' and (p/'project.json').exists():
+        j=read_json(p/'project.json');a=j['auto'];return min(duration,float(a['frames'])/float(a['fps']))
+    return duration
+
+def source_path(p,name):
+    f=Path(name);return f if f.is_absolute() else p/f
+
+def srt_words(path,duration):
+    rows=[]
+    def tm(s):
+        h,m,t=s.replace(',','.').split(':');return int(h)*3600+int(m)*60+float(t)
+    for block in re.split(r'\n\s*\n',Path(path).read_text(encoding='utf-8-sig').strip()):
+        m=re.search(r'(\d+:\d+:\d+[,.]\d+)\s*-->\s*(\d+:\d+:\d+[,.]\d+)',block)
+        if not m:continue
+        start,end=tm(m[1]),tm(m[2]);text=re.sub(r'<[^>]+>','',block[m.end():]).strip()
+        if text:rows.append({'word':text,'start':start,'end':end,'timing':'estimated','confidence':None})
+    return sanitize(rows,duration)
+
+def extract_windows(path,out,windows):
+    clips=out/'clips';clips.mkdir(exist_ok=True)
+    with wave.open(str(path),'rb') as f:
+        params=f.getparams();n=f.getnframes()
+        for w in windows:
+            a=max(0,min(n,int(w['start']*16000)));b=min(n,max(a,int(math.ceil(w['end']*16000))))
+            f.setpos(a)
+            with wave.open(str(clips/(w['id']+'.wav')),'wb') as dst:
+                dst.setparams(params);dst.writeframes(f.readframes(b-a))
+            w['clip']='clips/'+w['id']+'.wav'
+
+def clip_result_words(result,duration):
+    # Audio can exceed video length by a fraction of a frame. Omit tokens that
+    # start beyond the renderable video, but report them separately.
+    ws=result['words'];result['outside_video']=[w for w in ws if w['start']>=duration]
+    result['words']=[{**w,'end':min(w['end'],duration)} for w in ws if w['start']<duration]
+    if result['status']=='ok' and not result['words']:result['status']='empty'
+    return result
+
+def show(rows,review):
+    bad=set(review)
+    for i in range(0,len(rows),12):
+        print(' '.join(f'{w}@{t:.3f}'+('?' if i+k in bad else '') for k,(w,t) in enumerate(rows[i:i+12])))
+
+def persist(p,out,report,source_mode,path):
+    # Review decisions and exact source hash must survive before publishing
+    # compatible words.json. Do not present an unverified draft as verified.
+    windows=review_windows(report)
+    extract_windows(path,out,windows)
+    report['review_windows']=windows
+    atomic(out/'consensus.json',report)
+    atomic(out/'words.json',report['words']);atomic(out/'word_review.json',report['word_review'])
+    # Check-mix audits have their own directory and never change source data.
+    if source_mode:
+        atomic(p/'words.json',report['words']);atomic(p/'word_review.json',report['word_review'])
+        atomic(p/'transcription_status.json',{'version':5,'mode':report['mode'],'source_sha256':report['source_sha256'],
+            'transcript_sha256':digest(report['words']),'families':report['engine_families'],'unresolved_indices':report['word_review'],
+            'verified':report['verified'],'report':'asr/source/consensus.json','review_windows':len(windows)})
+    show(report['words'],report['word_review'])
+    print(f"ASR: {len(report['words'])} words; {len(report['engine_families'])} independent engine families; {len(report['word_review'])} word(s) flagged; {len(windows)} review window(s).")
+    print('Report:',out/'consensus.json')
+
+def compare_mix(p,out,report):
+    if not (p/'words.json').exists():return
+    source=read_json(p/'words.json')
+    a=[{'word':w,'start':t,'end':t+.1} for w,t in source]
+    b=[{'word':w,'start':t,'end':t+.1} for w,t in report['words']]
+    # Compare lexical sequence, not absolute source time (manual --keep may
+    # change timebase). If non-full source, explicitly mark limitation.
+    ops=aligned(a,b,timed=False);diff=[]
+    for i,j,k,l in ops:
+        x=[w['word'] for w in a[i:j]];y=[w['word'] for w in b[k:l]]
+        if ''.join(map(key,x))!=''.join(map(key,y)):
+            diff.append({'source_indices':[i,j],'mix_indices':[k,l],'source':' '.join(x),'mix':' '.join(y)})
+    j=read_json(p/'project.json') if (p/'project.json').exists() else {}
+    au=j.get('auto',{});full=au.get('segs')==[[0,au.get('speech'),0]] if au else None
+    atomic(out/'mix-comparison.json',{'source_full_length':full,'source_words':len(a),'mix_words':len(b),'differences':diff,
+         'warning':'ASR differences are a listening checklist, not proof that the mix lost a word.'})
+    print('Final mix comparison:',len(diff),'difference(s);',out/'mix-comparison.json')
+
+def main():
+    a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument('p');a.add_argument('--lang',default='ar');a.add_argument('--hint');a.add_argument('--text');a.add_argument('--srt')
+    a.add_argument('--review-plan',help='apply explicit source-listening corrections to consensus decisions');a.add_argument('--file',default='a.wav');a.add_argument('--engines',default='whisper,vosk,whisper-review',help='ordered comma-separated list of local adapters')
+    a.add_argument('--whisper-model',default=os.environ.get('REELKIT_WHISPER_MODEL',WHISPER))
+    a.add_argument('--review-model',default=os.environ.get('REELKIT_WHISPER_REVIEW_MODEL'),help='optional stronger local CTranslate2 model')
+    a.add_argument('--vosk-model',default=os.environ.get('REELKIT_VOSK_MODEL'))
+    a.add_argument('--import-candidate',action='append',default=[]);a.add_argument('--review-only',action='store_true',help='reconcile saved current-audio engine outputs with new imported candidates')
+    a.add_argument('--require-two',action='store_true',help='exit nonzero if fewer than two actual independent families succeeded')
+    a.add_argument('--threads',type=int,default=min(4,os.cpu_count() or 2));a.add_argument('--legacy',action='store_true',help='opt in to V4 single-model/forced-alignment behavior')
+    args=a.parse_args();p=Path(args.p).resolve()
+    if args.legacy:
+        import subprocess
+        return subprocess.run([sys.executable,str(Path(__file__).with_name('transcribe_legacy.py')),*[x for x in sys.argv[1:] if x!='--legacy']]).returncode
+    if sum(bool(x) for x in (args.text,args.srt,args.review_plan,args.review_only))>1:a.error('Choose one transcript review mode')
+    if args.threads<1:a.error('--threads must be positive')
+    source_mode=args.file=='a.wav';src=source_path(p,args.file)
+    if not src.is_file():raise FileNotFoundError(f'Audio missing: {src}')
+    out=p/'asr'/('source' if source_mode else 'check-'+hashlib.sha256(str(src.resolve()).encode()).hexdigest()[:10]);out.mkdir(parents=True,exist_ok=True)
+    path=normalize_audio(src,out/'normalized.wav');audio_duration,audio_hash=audio_info(path);duration=duration_limit(p,audio_duration,args.file)
+    if duration<=0:raise ValueError('No audio within video timebase')
+    if args.review_plan:
+        if not source_mode:raise ValueError('Review plan is a source transcript option')
+        old=read_json(out/'consensus.json')
+        if old.get('source_sha256')!=audio_hash or digest(read_json(p/'words.json'))!=digest(old['words']):raise ValueError('Source or current words differ from consensus')
+        if old.get('mode') not in ('multi_engine_consensus','single_family_fallback','audio_review_attested'):raise ValueError('Review plan requires an engine consensus snapshot')
+        report=apply_audio_review(old,read_json(args.review_plan))
+        if not (out/'first-consensus.json').exists():atomic(out/'first-consensus.json',old)
+        atomic(out/'previous-consensus.json',old)
+        persist(p,out,report,True,path);return 0
+    if args.text:
+        # The text must be verified against audio by a human/host. User/host
+        # supplies it; we do not synthesize corrections or rephrase quotations.
+        if not source_mode:raise ValueError('Use --text only on source transcription')
+        rows=read_json(p/'words.json');corrected=Path(args.text).read_text(encoding='utf-8-sig').split()
+        result,uncertain=rewrite_exact(rows,corrected,duration)
+        old=read_json(out/'consensus.json') if (out/'consensus.json').exists() else {}
+        if old and old.get('source_sha256')!=audio_hash:raise ValueError('Previous transcript belongs to another audio file')
+        # Carry forward uncertain timing for unchanged words unless their
+        # exact original start is known. Never claim acoustic alignment.
+        prior=set(old.get('word_review',[]));before=[{'word':w,'start':t,'end':t+.1} for w,t in rows];after=[{'word':w,'start':t,'end':t+.1} for w,t in result]
+        for i,j,k,l in aligned(before,after,timed=False):
+            if any(v in prior for v in range(i,j)):uncertain.extend(range(k,l))
+        uncertain=sorted(set(uncertain))
+        report=dict(version=1,primary_engine='reviewed_text',mode='reviewed_text_timing_estimate',duration=duration,source_sha256=audio_hash,
+                    engine_families=old.get('engine_families',[]),words=result,word_review=uncertain,
+                    transcript_sha256=digest(result),verified=False,reviewed_wording_supplied=True,
+                    previous_consensus_sha256=old.get('transcript_sha256'),
+                    decisions=[{'id':f't{i:04d}','start':t,'end':min(duration,result[i+1][1] if i+1<len(result) else t+.3),'output_words':[i,i+1],'selected':w,'review':True,'reasons':['timing_needs_audio_check'],'candidates':[]} for i,(w,t) in enumerate(result) if i in uncertain])
+        if old:atomic(out/'previous-consensus.json',old)
+        persist(p,out,report,True,path);return 0
+    if args.srt:
+        if not source_mode:raise ValueError('--srt is a source transcript option')
+        ws=srt_words(args.srt,audio_duration)
+        if not ws:raise ValueError('SRT has no valid timed words')
+        r=clip_result_words(dict(id='supplied_srt',family='supplied',model='srt',status='ok',words=ws),duration)
+        report=reconcile([r],duration);report['mode']='supplied_srt_estimated_word_timing';report['source_sha256']=audio_hash
+        persist(p,out,report,source_mode,path);return 0
+    results=[]
+    if args.review_only:
+        manifest=read_json(out/'engines.json')
+        if manifest['source_sha256']!=audio_hash:raise ValueError('Saved engine results belong to different audio')
+        results=manifest['results']
+    else:
+        requested=[s.strip() for s in args.engines.split(',') if s.strip()]
+        if not requested and not args.import_candidate:raise ValueError('No ASR engine or import selected')
+        if len(set(requested))!=len(requested) or set(requested)-{'whisper','vosk','whisper-review'}:raise ValueError('Invalid/duplicate ASR engine list')
+        vosk_model=Path(args.vosk_model or Path(HOME)/('vosk-ar' if args.lang=='ar' else 'vosk-'+args.lang))
+        review_model=Path(args.review_model or args.whisper_model)
+        # If a separately installed stronger Whisper model exists, prefer it
+        # as the first-pass transcription. Its second pass is NOT independent.
+        for engine in requested:
+            print('Transcribing:',engine,flush=True)
+            if engine=='whisper':
+                r=attempt(engine,'whisper',Path(args.whisper_model).name,'primary',audio_duration,lambda:whisper_words(path,args.whisper_model,args.lang,hint=args.hint,threads=args.threads))
+            elif engine=='vosk':
+                r=attempt(engine,'vosk',vosk_model.name,'independent',audio_duration,lambda:vosk_words(path,vosk_model))
+            else:
+                r=attempt(engine,'whisper',review_model.name,'review_no_vad',audio_duration,lambda:whisper_words(path,review_model,args.lang,variant='review',threads=args.threads))
+            results.append(clip_result_words(r,duration));print(' ',r['status'],len(r['words']),r.get('error',''),flush=True)
+    for f in args.import_candidate:
+        r=clip_result_words(import_words(f,audio_hash,audio_duration),duration)
+        results=[x for x in results if x['id']!=r['id']]+[r]
+    atomic(out/'engines.json',{'source_sha256':audio_hash,'duration':audio_duration,'results':results})
+    # Save complete raw candidates even on total failure for debugging.
+    for i,r in enumerate(results):atomic(out/f'engine-{i+1:02d}.json',r)
+    report=reconcile(results,duration)
+    report.update(mode='multi_engine_consensus' if len(report['engine_families'])>=2 else 'single_family_fallback',
+                  source_sha256=audio_hash,engines=[{k:v for k,v in r.items() if k!='words'} for r in results])
+    if report['mode']=='single_family_fallback':
+        print('WARNING: only one independent engine family available; results are NOT cross-engine verified.',file=sys.stderr)
+    persist(p,out,report,source_mode,path)
+    if not source_mode:compare_mix(p,out,report)
+    if args.require_two and len(report['engine_families'])<2:return 2
+    return 0
+
+if __name__=='__main__':
+    try:raise SystemExit(main())
+    except (ValueError,FileNotFoundError,RuntimeError,OSError,KeyError) as e:print(f'ASR: {e}',file=sys.stderr);raise SystemExit(1)

@@ -95,6 +95,17 @@ def analyze(p,j,rows):
         phrases.append({'start':a,'end':b,'at':rows[a]['at'],'text':' '.join(r['word'] for r in rows[a:b])})
     info={'duration':end,'words':rows,'phrases':phrases,'audio':audio,'uncertain_word_indices':uncertain,
           'catalogue':sorted(props_catalog()),'immersive_worlds':sorted(WORLD_PROPS),'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
+    status=p/'transcription_status.json'
+    if status.exists():
+        from asr_consensus import digest
+        st=json.loads(status.read_text(encoding='utf-8'))
+        if st.get('transcript_sha256')==digest(json.loads((p/'words.json').read_text(encoding='utf-8'))):
+            info['transcription_status']=st
+            r=p/st.get('report','asr/source/consensus.json')
+            if r.exists():
+                report=json.loads(r.read_text(encoding='utf-8'))
+                info['asr_review_windows']=report.get('review_windows',[])
+        else:info['transcription_warning']='Words file has changed since ASR consensus; review provenance again.'
     write(p/'analysis.json',info);return info
 def theme_for(rows):
     w=tokens(' '.join(r['word'] for r in rows))
