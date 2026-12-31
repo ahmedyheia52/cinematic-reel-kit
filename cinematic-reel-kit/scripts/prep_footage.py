@@ -76,4 +76,5 @@ while True:
 if a.preview: sheet([f"{q}/{k}.jpg" for k in range(n)],f"{p}/prep.jpg",6,420);print("LOOK AT",f"{p}/prep.jpg");raise SystemExit
 if sess:
     k=np.hanning(31);k/=k.sum();h=np.array(hd);h=np.stack([np.convolve(np.pad(h[:,z],15,"edge"),k,"valid") for z in(0,1)],1);json.dump(h.round(1).tolist(),open(f"{p}/head.json","w"));import glob;V=sorted(glob.glob(f"{p}/p/*.webp"),key=lambda z:int(os.path.basename(z)[:-5]));sheet([V[int(z)] for z in np.linspace(.03,.97,16)*(len(V)-1)],f"{p}/cutout.jpg",8,240);print("LOOK AT",f"{p}/cutout.jpg")
+if a.fit: j["frameset"]="f"
 r=list(map(int,a.rows.split(","))) if a.rows else [60 if fh>=1210 else 0,min(1210,fh)];A["frames"]=n;A["card"]=[0,r[0],1080,r[1]-r[0]];save(p,j);print("frames",n,"card rows",r)

@@ -49,7 +49,7 @@ def footage_aspect(p,j):
     any leftover space is filled with colour, never by distorting the image."""
     from PIL import Image
     A=j.get("auto",{});CB=A.get("card") or [0,60,1080,1150];issues=[];seen={}
-    D={"page":"f","card":"q","full":"q","cutout":"p"}
+    FS=j.get("frameset") or "q";D={"page":"f","card":FS,"full":FS,"cutout":"p"}
     for i,s in enumerate(j.get("scenes",[])):
         m=s.get("footage")
         if m not in D:continue
@@ -61,8 +61,8 @@ def footage_aspect(p,j):
         sz=seen[d]
         if not sz:continue
         src=sz[0]/sz[1]
-        if m=="page":drawn=src                       # native aspect by construction
-        elif m in ("full","cutout"):drawn=1080/1920
+        if m in ("page","full"):drawn=src           # page draws native, full covers and crops: neither stretches
+        elif m=="cutout":drawn=1080/1920
         else:
             w=920;h=min(1000,w*CB[3]/CB[2]);drawn=w/h
         if abs(drawn-src)/src>0.005:
