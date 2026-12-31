@@ -68,6 +68,14 @@ async function loadBroll(s,t){
 let HD=null;if(J.scenes.some(s=>s.footage=='cutout'))HD=await(await fetch('/head.json')).json();
 /* The picture moves in a little on the scene's key word, like a cameraman reacting to it. */
 function punch(sc,u){if(sc.punch===false||J.punch===false)return 1;if(sc._p===undefined){const l=sc._l.L.find(l=>l.k>700&&!l.group)||null,at=typeof sc.punch=='number'?out(sc.punch):l?l.ws[0].at:null;sc._p=at==null||at-sc._t<.35?null:at-sc._t}return sc._p==null?1:1+(J.calm?.035*io((u-sc._p)/1.1):.075*out5((u-sc._p+.05)/.4))}
+/* The clip at its own size. If it covers the frame nothing is added; any gap is filled with one solid
+   colour whose edge dissolves into the clip. Never a blur or a repeated image. */
+function page(g,b,u,sc){const s=sc.scale||1,w=1080*s,h=w*(b.height/b.width),z=1+cl(u,0,6)*.008,fill=sc.fill||P.dark,d=rgb(fill);
+ const x=540-w*z/2,y0=(sc.y!=null?sc.y:0),y=y0+h*(1-z)/2,gapB=y+h*z<1917,gapT=y>3,gapS=w*z<1077;
+ g.save();if(gapB||gapT||gapS){g.fillStyle=fill;g.fillRect(0,0,1080,1920)}g.imageSmoothingQuality='high';g.drawImage(b,x,y,w*z,h*z);g.restore();
+ if(gapB){const fade=Math.min(280,h*z*.45);const r=g.createLinearGradient(0,y+h*z-fade,0,y+h*z);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.5,`rgba(${d},.55)`);r.addColorStop(1,`rgba(${d},1)`);g.save();g.fillStyle=r;g.fillRect(0,y+h*z-fade,1080,fade+1);g.restore()}
+ if(gapT){const tf=Math.min(160,h*z*.3);const r=g.createLinearGradient(0,y,0,y+tf);r.addColorStop(0,`rgba(${d},1)`);r.addColorStop(1,`rgba(${d},0)`);g.save();g.fillStyle=r;g.fillRect(0,y,1080,tf);g.restore()}
+ if(gapS){const e=Math.min(120,w*z*.12);let r=g.createLinearGradient(x,0,x+e,0);r.addColorStop(0,`rgba(${d},1)`);r.addColorStop(1,`rgba(${d},0)`);g.save();g.fillStyle=r;g.fillRect(x,0,e,h*z);r=g.createLinearGradient(x+w*z-e,0,x+w*z,0);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(1,`rgba(${d},1)`);g.fillStyle=r;g.fillRect(x+w*z-e,0,e,h*z);g.restore()}}
 function full(g,b,u,sc){const o=sc.full||J.full||{},m=speakerMotion(sc.speakerShot,u,sc._e-sc._t),z=(o.scale||1)*(sc.speakerShot?m.zoom:1+Math.min(6,Math.max(0,u))*.012)*punch(sc,u),dy=o.y||0,dx=(o.x||0)+m.x;g.fillStyle=P.dark;g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(b,Math.min(0,Math.max(W-W*z,540-540*z+dx)),560-560*z+dy,W*z,H*z);const d=rgb(P.dark);const D0=FT-200;let r=g.createLinearGradient(0,D0,0,D0+600);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.36,`rgba(${d},.8)`);r.addColorStop(.6,`rgba(${d},.97)`);r.addColorStop(1,`rgba(${d},1)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
 const back2=m=>con(P.accent,m=='dark'?P.dark:P.cream)>1.3?P.accent:m=='dark'?P.light:P.accentText;
 const CB=A.card||[0,60,1080,1150];
@@ -168,7 +176,7 @@ function prop(g,sc,i,t,u,lay){
 /* ---- scenes ---- */
 const SC=J.scenes.map((s,i)=>({bg:'cream',tr:J.calm?'f':['u','l','u','z'][i%4],...s}));SC.forEach((s,i)=>s._t=i?out(s.at):0);if(J.outro){const o=J.outro,s0=(A.speech+Math.round((A.tail||0)*F))/F;SC.push({bg:o.bg||'dark',tr:J.calm?'f':'z',outro:o,at:0,_t:s0,lines:[]})}
 SC.forEach((s,i)=>{s._e=SC[i+1]?SC[i+1]._t:TOTAL/F;s._l=layout(s)});SC.forEach((s,i)=>s._transition=transitionSpec(s,SC[i-1]));
-const DIR={cutout:'p',card:'q',full:'q'};
+const DIR={cutout:'p',card:'q',full:'q',page:'f'};
 function endcard(g,t,u,o,bg){const S=(x,d=.5)=>out5((u-x)/d);let y=760;const ink=bg=='cream'?P.ink:bg=='color'?P.colorText||'#fff':'#fff';halo(g,820,760,bg=='dark'?.16*S(.05,.8):0);if(LG){const l=bg=='cream'?LG.l:bg=='color'?LG.c:LG.d,k=Math.min(620/l.width,430/l.height)*lerp(.82,1,S(.05,.7)),p=S(.05);g.save();g.globalAlpha=p;if(p<.9)g.filter=`blur(${(1-p)*20}px)`;g.imageSmoothingQuality='high';g.drawImage(l,540-l.width*k/2,y-l.height*k/2,l.width*k,l.height*k);g.restore();y+=Math.min(620/l.width,430/l.height)*l.height/2+70}
  g.save();g.textAlign='center';g.textBaseline='middle';const one=(tx,z,x0,col,box)=>{if(!tx)return;const p=S(x0);g.font=fnt(900,z);let w=g.measureText(tx).width;if(w>860){z*=860/w;g.font=fnt(900,z);w=860}y+=z*.75;if(p>0){g.save();g.globalAlpha=p;g.translate(540,y+(1-p)*50);g.direction=AR.test(tx)?'rtl':'ltr';if(box){g.fillStyle=box;g.beginPath();g.roundRect(-w/2-34,-z*.78,w+68,z*1.56,z*.3);g.fill()}g.fillStyle=col;g.fillText(tx,0,z*.05);g.restore()}y+=z*.95+22};
  const pl=bg=='color'?P.ink:[P.second,P.accent,P.light].find(c=>c&&con(c,bg=='cream'?P.cream:P.dark)>1.8)||P.light;one(o.cta,104,.3,ink);one(o.handle,60,.5,con(pl,P.ink)>con(pl,'#F8F2E6')?P.ink:'#F8F2E6',pl);g.restore()}
@@ -179,7 +187,7 @@ function scene(g,i,t,visualOnly=false,footageTime=t){
  const f=DIR[s.footage]&&get(DIR[s.footage],n),clip=s.broll&&BC.get(bk(s,t));
  if(clip)drawBroll(g,clip,W,H);
  if(s.beam&&!s.prop)beam(g,t,1700,1);
- if(!combo&&f){if(s.footage==='full')full(g,f,u,s);else if(s.footage==='card')card(g,f,u,s.bg,s);else cutout(g,f,n,u,s.bg,s);}
+ if(!combo&&f){if(s.footage==='full')full(g,f,u,s);else if(s.footage==='card')card(g,f,u,s.bg,s);else if(s.footage==='page')page(g,f,u,s);else cutout(g,f,n,u,s.bg,s);}
  if(s.prop)prop(g,s,s.cover?'cover':i,t,u,s._l);
  if(s.overlay)decorativeOverlay(g,s.overlay,t,W,H,P.light);
  if(combo&&f){

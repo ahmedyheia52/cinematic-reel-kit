@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 import statistics as st
 
-MODE_RANK={'card':0,'full':1,'cutout':2}
+MODE_RANK={'card':0,'page':1,'full':1,'cutout':2}
 LAYOUTS={'speaker_card','speaker_cutout'}
 OVERLAYS={'dust','mist','light_leak','grain','rays'}
 SPEAKER_SHOTS={'locked','closer','slow_push','slow_pull','gentle_drift'}
