@@ -6,7 +6,7 @@ globalThis.document={createElement:()=>{const g=new Proxy({createImageData:(w,h)
 const {THREE,prepareScene,configure3D}=await import('./core3d.js');
 configure3D('cinematic','cinematic_world');
 const {PROPS,WORLD_PROPS}=await import('./props.js');
-const {directCamera}=await import('./camera.js');
+const {directCamera,SHOTS}=await import('./camera.js');
 const dir=process.argv[2];if(dir)fs.mkdirSync(dir,{recursive:true});
 assert.equal(Object.keys(PROPS).length,75);assert.equal(Object.keys(WORLD_PROPS).length,10);
 function snapshot(st){
@@ -41,10 +41,10 @@ for(const [name,d] of Object.entries(WORLD_PROPS)){
  function draw(t){d.draw(st,t,[t-1.2],opts);return snapshot(st);}
  const a=draw(.35),b=draw(2.25),c=draw(4.75),again=draw(2.25);
  assert.notEqual(a.digest,c.digest,name+' pose failed to change');assert.equal(b.digest,again.digest,name+' seek changed pose');assert(c.count>=3);
- for(const shot of ['wide','detail','hero','push','pull','arc','reveal','overhead','locked','medium']){
+ for(const shot of SHOTS){
    const old=st.c.matrixWorld.clone();const restore=directCamera(st,{camera:shot,lighting:'hope',_t:0,_e:5},2.25,v=>v,THREE);snapshot(st);restore();assert(st.c.matrixWorld.elements.every((x,i)=>Math.abs(x-old.elements[i])<1e-10));
  }
  if(dir){draw(({tree_storm:3.4,ark_storm:1.1,sunrise_hope:2.6,ancient_well:2.0})[name]??4.75);exportScene(st,name);}
  console.log(name,'PASS',c.count,'visible mesh instances');
 }
-console.log('PASS: 10 worlds, 75 compatible stock IDs, 3 sampled poses and seek repeat, 10 camera presets each. No WebGL rendering performed.');
+console.log('PASS: 10 worlds, 75 compatible stock IDs, 3 sampled poses and seek repeat, 16 camera presets each. No WebGL rendering performed.');
