@@ -9,16 +9,20 @@ Usage:
 import argparse, hashlib, json, math, re, sys, wave
 from pathlib import Path
 from common import KIT,load,save
+from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, safe_mode, LAYOUTS,OVERLAYS,SPEAKER_SHOTS,NEW_CUTS,NEW_SHOTS,NEW_TEXT)
+from broll import load_catalog
 
-TRANSITIONS={'hard_cut','match_cut','soft_dissolve','dip_black','dip_color','light_reveal','foreground_wipe','zoom_blur','pass_through','soft_focus','slide_up','slide_left'}
-SHOTS={'wide','medium','detail','hero','overhead','locked','push','pull','arc','reveal'}
+TRANSITIONS={'hard_cut','match_cut','soft_dissolve','dip_black','dip_color','light_reveal','foreground_wipe','zoom_blur','pass_through','soft_focus','slide_up','slide_left'} | NEW_CUTS
+SHOTS={'wide','medium','detail','hero','overhead','locked','push','pull','arc','reveal'} | NEW_SHOTS
 LIGHTS={'natural','low_key','hope','soft','silhouette'}
 MOODS={'reflection','tension','hope','story','prayer','emphasis','neutral'}
-MOTIONS={'classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace'}
+MOTIONS={'classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace'} | NEW_TEXT
 PALETTES={
  'faith':dict(accent='#0D7457',light='#E6C47F',color='#103D30',dark='#081713',cream='#F4EFE4',ink='#111B16'),
  'earth':dict(accent='#A36543',light='#E8C49A',color='#64412E',dark='#17110D',cream='#F3E8D7',ink='#1A130E'),
- 'night':dict(accent='#476A82',light='#C6DAE2',color='#243A48',dark='#0B141D',cream='#E8ECEC',ink='#101820')}
+ 'night':dict(accent='#476A82',light='#C6DAE2',color='#243A48',dark='#0B141D',cream='#E8ECEC',ink='#101820'),
+ 'editorial':dict(accent='#8F6946',light='#F1D6AC',color='#4D3F34',dark='#131110',cream='#F4EDE3',ink='#161310'),
+ 'documentary':dict(accent='#6C777A',light='#E0E6E4',color='#354144',dark='#101516',cream='#E9ECEA',ink='#111719')}
 THEMES=[
  ('patience','صبر ابتلا بلاء تحمل صمود شدة عسر patience suffer hardship', ['tree_storm','seed_grow','ark_storm','rock_obstacle']),
  ('hope','فرج أمل يسر خير نجاة رحمة رجاء hope mercy relief', ['tunnel_light','sunrise_hope','candle_hope','door']),
@@ -85,6 +89,13 @@ def phrase_ranges(rows,end):
             out.append([a,i+1]);a=i+1
     if len(out)>1 and end-rows[out[-1][0]]['at']<1.3:
         out[-2][1]=out[-1][1];out.pop()
+    # A long list of words with clustered ASR starts must not create invalid
+    # scene durations. Merge only ranges; never drop/reorder words.
+    merged=[]
+    for a,b in out:
+        if merged and rows[a]['at']-rows[merged[-1][0]]['at']<1.05:merged[-1][1]=b
+        else:merged.append([a,b])
+    out=merged
     return out
 def analyze(p,j,rows):
     audio=audio_stats(p);end=j['auto']['speech']/j['auto']['fps'];uncertain=[]
@@ -106,6 +117,11 @@ def analyze(p,j,rows):
                 report=json.loads(r.read_text(encoding='utf-8'))
                 info['asr_review_windows']=report.get('review_windows',[])
         else:info['transcription_warning']='Words file has changed since ASR consensus; review provenance again.'
+    info['prosody']=speech_features(p,rows,end)
+    info['visual_evidence']=visual_evidence(p,j)
+    info['broll_catalog']=load_catalog(p)
+    write(p/'visual-evidence.json',info['visual_evidence'])
+    info['editorial_options']={'palettes':sorted(PALETTES),'footage':['auto','card','full','cutout'],'composites':sorted(LAYOUTS),'overlays':sorted(OVERLAYS),'speaker_shots':sorted(SPEAKER_SHOTS),'camera':sorted(SHOTS),'transitions':sorted(TRANSITIONS),'text_motion':sorted(MOTIONS)}
     write(p/'analysis.json',info);return info
 def theme_for(rows):
     w=tokens(' '.join(r['word'] for r in rows))
@@ -115,7 +131,7 @@ def theme_for(rows):
         score=sum(1 for x in w if any(x==q or (len(q)>=4 and x in ('ال'+q,'و'+q,'وال'+q,'ب'+q,'بال'+q)) for q in terms))
         hits.append((score,theme,props))
     return max(hits,key=lambda x:x[0])
-def fallback(info,footage):
+def fallback_legacy(info,footage):
     beats=[];used={};last_prop=False
     for i,phrase in enumerate(info['phrases']):
         a,b=phrase['start'],phrase['end'];r=info['words'][a:b];score,theme,choices=theme_for(r)
@@ -128,16 +144,27 @@ def fallback(info,footage):
         else:beats.append({'start':a,'end':b,'footage':footage,'mood':mood,'reason':'retain speaker, preserve context'})
         last_prop=choose
     return {'version':3,'mode':'offline_heuristic','palette':'faith','beats':beats}
-def check_plan(plan,rows,catalog):
+def fallback(info,footage):return plan_v6(info,footage,theme_for)
+def check_plan(plan,rows,catalog,broll=None):
+    broll=broll or {}
     beats=plan.get('beats')
     if not isinstance(beats,list) or not beats:die('plan.beats must be a nonempty list')
+    if 'palette' in plan and plan['palette'] not in PALETTES:die('Unknown palette')
     n=len(rows);next_=0
     for i,b in enumerate(beats):
         if not isinstance(b,dict):die(f'Beat {i}: expected object')
         a,e=b.get('start'),b.get('end')
         if type(a)!=int or type(e)!=int or a!=next_ or e<=a or e>n:die(f'Beat {i}: contiguous word ranges required; expected start {next_}')
         next_=e
-        if sum(bool(b.get(k)) for k in ('footage','prop','textOnly'))!=1:die(f'Beat {i}: exactly one of footage, prop, textOnly')
+        nvisual=sum(bool(b.get(k)) for k in ('footage','prop','textOnly','broll'))
+        composite=b.get('composite')
+        if composite:
+            if composite not in LAYOUTS or nvisual!=2 or not (b.get('prop') or b.get('broll')) or not b.get('footage') or b.get('textOnly'):die(f'Beat {i}: composite needs one background and speaker')
+            if b['footage']!=('cutout' if composite=='speaker_cutout' else 'card'):die(f'Beat {i}: composite footage must match layout')
+        elif nvisual!=1:die(f'Beat {i}: exactly one visual unless compositing')
+        if b.get('broll') and b['broll'] not in broll:die(f'Beat {i}: unavailable authorized B-roll')
+        if 'overlay' in b and b['overlay'] not in OVERLAYS:die(f'Beat {i}: invalid overlay')
+        if 'speakerShot' in b and b['speakerShot'] not in SPEAKER_SHOTS:die(f'Beat {i}: invalid speaker shot')
         if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
         if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
         for k,choices in [('mood',MOODS),('camera',SHOTS),('lighting',LIGHTS),('textMotion',MOTIONS)]:
@@ -146,6 +173,8 @@ def check_plan(plan,rows,catalog):
         if tr is not None and tr not in TRANSITIONS:die(f'Beat {i}: invalid transition')
         for k in ('focusWord','cueWord'):
             if k in b and (type(b[k])!=int or not a<=b[k]<e):die(f'Beat {i}: invalid {k}')
+        if 'transitionBias' in b and b['transitionBias'] not in ('lead','carry','balanced'):die(f'Beat {i}: invalid transitionBias')
+        if 'transitionDirection' in b and b['transitionDirection'] not in ('left','right'):die(f'Beat {i}: invalid transitionDirection')
         if 'transitionDuration' in b and (not isinstance(b['transitionDuration'],(int,float)) or not 0<=b['transitionDuration']<=1.2):die(f'Beat {i}: invalid transitionDuration')
         for m in b.get('cameraMoves',[]):
             if type(m.get('word'))!=int or not a<=m['word']<e or m.get('to') not in SHOTS:die(f'Beat {i}: invalid cameraMoves')
@@ -189,7 +218,11 @@ def compile_plan(p,j,rows,plan,footage):
     A=j['auto'];F=A['fps'];end=A['speech']/F
     if len(A['segs'])!=1 or A['segs'][0]!=[0,A['speech'],0] or abs(A['speech']-A['frames'])>2:
         die('V3 autonomous mode preserves full speech. Reinitialize project with no --keep cuts (old manually edited projects still render).')
-    beats=check_plan(plan,rows,props_catalog());scenes=[];decisions=[]
+    v6=plan.get('version',3)>=6 or any(any(k in b for k in ('broll','composite','overlay','speakerShot')) for b in plan.get('beats',[]))
+    broll=load_catalog(p);j['brollAssets']=broll
+    evidence=visual_evidence(p,j) if v6 else {}
+    if v6:write(p/'visual-evidence.json',evidence)
+    beats=check_plan(plan,rows,props_catalog(),broll);scenes=[];decisions=[]
     previous=None
     for i,b in enumerate(beats):
         a,e=b['start'],b['end'];at=0 if i==0 else max(rows[a-1]['at']+.035,rows[a]['at']-.07)
@@ -198,7 +231,15 @@ def compile_plan(p,j,rows,plan,footage):
         mood=b.get('mood','neutral');prop=b.get('prop');source=b.get('footage')
         # Source safety can be enforced by the user's host-AI visual inspection.
         if source and footage=='card':source='card'
+        elif source and footage=='auto':
+            limit,why=safe_mode(evidence,at,next_t,'auto')
+            if source=='cutout' or source=='full' and limit=='card':source=limit
         elif source=='cutout' and footage!='cutout':source=footage
+        composite=b.get('composite')
+        if composite and source!='cutout':composite='speaker_card';source='card'
+        # All new cutout requests must have prepared masks. QC may downgrade
+        # to card, and the host always reviews the actual cutout preview.
+        if v6 and source=='cutout' and footage!='cutout':source='card';composite='speaker_card' if composite else None
         transition=b.get('transition')
         if i==0:transition='hard_cut'
         elif not transition:
@@ -208,6 +249,10 @@ def compile_plan(p,j,rows,plan,footage):
         s={'at':round(at,3),'bg':'dark','transition':{'type':transition},'lines':captions(rows,a,e,b),
            'textMotion':b.get('textMotion','fade' if mood in ('prayer','reflection') else 'focus_in')}
         if 'transitionDuration' in b:s['transition']['duration']=b['transitionDuration']
+        if 'transitionBias' in b:s['transition']['before']={'lead':.67,'carry':.20,'balanced':.50}[b['transitionBias']]
+        if 'transitionDirection' in b:s['transition']['direction']=b['transitionDirection']
+        if b.get('broll'):s['broll']=b['broll']
+        if b.get('overlay'):s['overlay']=b['overlay']
         if prop:
             s.update(prop=prop,camera=b.get('camera','push' if mood in ('tension','emphasis') else 'pull' if mood=='hope' else 'wide'),lighting=b.get('lighting',{'tension':'low_key','hope':'hope','prayer':'soft'}.get(mood,'natural')))
             if 'cueWord' in b:s['cues']=[rows[b['cueWord']]['at']]
@@ -224,13 +269,23 @@ def compile_plan(p,j,rows,plan,footage):
                     l['s']={'small':78,'mid':111,'accent':140}.get(l['role'],115)
             elif i%3==2:
                 for l in s['lines']:l['slot']='bottom'
-        elif source:
-            s.update(footage=source,speakerShot='closer' if mood=='emphasis' and source=='full' else 'locked',punch=False)
-        else:s['textMotion']='fade'
-        scenes.append(s);decisions.append({'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240]});previous=s
+        if source:
+            shot=b.get('speakerShot','closer' if mood=='emphasis' and source=='full' else 'locked')
+            s.update(footage=source,speakerShot=shot,punch=False)
+        if composite:
+            s['composite']=composite
+            # Captions stay in their own top band. Background then speaker,
+            # then caption/brand, never two competing text layers.
+            for l in s['lines']:l['slot']='top';l['s']={'small':70,'mid':105,'accent':130}.get(l['role'],100)
+        elif b.get('broll'):
+            for l in s['lines']:l['slot']='top';l['s']={'small':74,'mid':106,'accent':132}.get(l['role'],105)
+        elif not prop and not source:s['textMotion']='fade'
+        scenes.append(s);decisions.append({'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing')});previous=s
     if not j.get('palette'):j['palette']=PALETTES.get(plan.get('palette'),PALETTES['faith'])
-    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':4,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
+    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':6 if v6 else 4,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
     j['scenes']=scenes
+    if v6:
+        quality=qc_scenes(p,j,rows,decisions);write(p/'director-qc.json',quality)
     first=next((s for s in scenes if s.get('prop')),scenes[0])
     idx=scenes.index(first);a,e=beats[idx]['start'],beats[idx]['end']
     excerpt=' '.join(r['word'] for r in rows[a:min(e,a+4)])
@@ -245,16 +300,24 @@ def audit(p,j,rows):
     if A['segs']!=[[0,A['speech'],0]]:issues.append('Source edit list is not full-length')
     if abs(A['speech']-A['frames'])>2:issues.append('Source video/voice duration discrepancy exceeds two frames')
     if any(x['at']>=y['at'] for x,y in zip(sc,sc[1:])):issues.append('Non-increasing scene starts')
+    if j.get('editing',{}).get('version',0)>=6:
+        available=load_catalog(p)
+        for i,s in enumerate(sc):
+            mode=s.get('composite');bg_count=sum(bool(s.get(k)) for k in ('prop','broll'))
+            if mode and (mode not in LAYOUTS or bg_count!=1 or s.get('footage')!=('cutout' if mode=='speaker_cutout' else 'card')):issues.append(f'Scene {i+1}: invalid composite')
+            if not mode and bg_count+bool(s.get('footage'))>1:issues.append(f'Scene {i+1}: invalid layer count')
+            if s.get('broll') and s['broll'] not in available:issues.append(f'Scene {i+1}: missing B-roll')
+            if s.get('overlay') and s['overlay'] not in OVERLAYS:issues.append(f'Scene {i+1}: unknown overlay')
     r={'mode':j.get('editing',{}).get('mode'),'scenes':len(sc),'words':len(expected),'caption_words':len(actual),'full_source':A['segs']==[[0,A['speech'],0]],'issues':issues}
     write(p/'director-audit.json',r);print(json.dumps(r,ensure_ascii=False));return not issues
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['card','full','cutout'],default='card');a=a.parse_args()
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a=a.parse_args()
     p=Path(a.project).resolve();j=load(str(p));rows=get_words(p,j)
     if a.command=='audit':return 0 if audit(p,j,rows) else 1
     info=analyze(p,j,rows)
     if a.command=='analyze':print('Analysis:',p/'analysis.json',len(rows),'words',len(info['phrases']),'suggested phrase ranges');return 0
     plan=json.loads(Path(a.plan).read_text()) if a.plan else fallback(info,a.footage)
-    if a.plan:plan['mode']='host_ai'
+    if a.plan:plan['mode']='host_ai';plan.setdefault('version',6)
     sc=compile_plan(p,j,rows,plan,a.footage);write(p/'director-plan-used.json',plan)
     print('Compiled',len(sc),'scenes from',plan['mode'],'. Full speech unchanged.')
     return 0 if audit(p,j,rows) else 1

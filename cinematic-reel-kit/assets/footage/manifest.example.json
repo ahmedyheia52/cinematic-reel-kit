@@ -1,0 +1,15 @@
+{
+  "clips": [
+    {
+      "id": "rain_window",
+      "file": "your-authorized-rain-clip.mp4",
+      "source": "Your original footage / actual source URL",
+      "license": "Your actual license or ownership statement",
+      "permission": true,
+      "tags": ["مطر", "رحمة", "rain", "mercy"],
+      "moods": ["reflection", "hope"],
+      "start": 0,
+      "duration": 8
+    }
+  ]
+}

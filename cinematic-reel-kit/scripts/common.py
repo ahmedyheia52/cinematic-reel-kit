@@ -14,12 +14,14 @@ def probe(f):
     r=Fraction(v["avg_frame_rate"] if v.get("avg_frame_rate","0/0")!="0/0" else v["r_frame_rate"])
     return dict(w=w,h=h,fps=float(r),dur=float(d["format"]["duration"]),audio=any(s["codec_type"]=="audio" for s in d["streams"]),hdr=v.get("color_transfer","") in("arib-std-b67","smpte2084"))
 def load(p):
-    j=json.load(open(f"{p}/project.json"));A=j.get("auto",{})
+    with open(f"{p}/project.json",encoding='utf-8') as f:j=json.load(f)
+    A=j.get("auto",{})
     if "tail" in A:   # the end card adds its own seconds
         o=j.get("outro") or {};n=A["speech"]+round(A["tail"]*A["fps"])+(round(o.get("dur",2.4)*A["fps"]) if o else 0)
         if n!=A["total"]: A["total"]=n;save(p,j)
     return j
-def save(p,j): json.dump(j,open(f"{p}/project.json","w"),ensure_ascii=False,indent=1)
+def save(p,j):
+    with open(f"{p}/project.json","w",encoding='utf-8') as f:json.dump(j,f,ensure_ascii=False,indent=1)
 def fpsarg(j): return j["auto"]["fpsFrac"]
 def serve(p):
     class H(http.server.SimpleHTTPRequestHandler):

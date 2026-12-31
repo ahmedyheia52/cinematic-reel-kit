@@ -7,6 +7,7 @@ The final render preflights project timings before starting workers, encodes eac
 part once, and muxes the validated voice mix without a second lossy video encode.
 """
 import sys,os,subprocess,base64,tempfile,math
+from quality_control import repair_layout
 from pathlib import Path
 from common import *
 from playwright.sync_api import sync_playwright
@@ -40,7 +41,7 @@ def info(p):
 
 def show_info(I):
     for s in I:
-        print(f"{s['i']:2d} {s['start']:6.2f}-{s['end']:6.2f} {s['footage'] or '-':7s}{s['prop'] or '-':18s}",
+        print(f"{s['i']:2d} {s['start']:6.2f}-{s['end']:6.2f} {s['footage'] or '-':7s}{s['prop'] or s.get('broll') or '-':18s}",
               "  !! "+"; ".join(s["warn"]) if s["warn"] else "ok")
 
 def final(p,j,dest,argv):
@@ -48,7 +49,7 @@ def final(p,j,dest,argv):
     if not os.path.isfile(f"{p}/mix.wav"):die("Missing mix.wav. Run voice.py PROJECT first.")
     I=info(p);show_info(I)
     warnings=[(s["i"],w) for s in I for w in s["warn"]]
-    if any(any(x in w for x in ('unknown prop','both footage and prop','unknown transition','unknown camera','unknown lighting','unknown text motion','not increasing','invalid transition')) for _,w in warnings):die("Fix invalid scenes in project.json before rendering.")
+    if any(any(x in w for x in ('unknown prop','both footage and prop','unknown transition','unknown camera','unknown lighting','unknown text motion','not increasing','invalid transition','invalid composite','unknown B-roll','unknown overlay')) for _,w in warnings):die("Fix invalid scenes in project.json before rendering.")
     if warnings and "--allow-warnings" not in argv:die("Preflight has warnings. Run check --motion and fix the scenes. If visually reviewed and intentional, use --allow-warnings.")
     try:
         jobs=int(argv[argv.index("--workers")+1]) if "--workers" in argv else int(os.environ.get("REELKIT_WORKERS","2"))
@@ -96,7 +97,16 @@ def main():
     if c not in ("check","still","transitions"):die(__doc__)
     os.makedirs(f"{p}/st",exist_ok=True)
     with sync_playwright() as pw:
-        br,g=page(pw,serve(p)+"/kit/film.html");I=g.evaluate("INFO");L=[]
+        url=serve(p)+"/kit/film.html"
+        br,g=page(pw,url);I=g.evaluate("INFO");L=[]
+        if c=="check" and "--repair-layout" in argv:
+            fixes=[]
+            for _ in range(2):
+                change=repair_layout(j,I)
+                if not change:break
+                fixes.extend(change);save(p,j);br.close();br,g=page(pw,url);I=g.evaluate("INFO")
+            Path(f"{p}/qc-layout-repairs.json").write_text(json.dumps({'repairs':fixes,'remaining':[{ 'scene':s['i'],'warnings':s['warn']} for s in I if s['warn']],'note':'Measured layout only; host must review rendered contact sheet and transitions.'},indent=2,ensure_ascii=False))
+
         try:
             if c=="check":
                 show_info(I)

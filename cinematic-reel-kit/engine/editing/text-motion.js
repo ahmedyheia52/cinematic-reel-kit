@@ -1,12 +1,14 @@
 // Word intact: no glyph splitting, preserving Arabic shaping and legibility.
-export const MOTIONS=['classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace'];
+export const MOTIONS=['classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace','word_highlight','quiet_reveal','caption_hold'];
 const cl=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-cl(x))**3;
 export function wordMotion(name,t,at,big,boxed){
  const p=ease((t-at+.04)/.28),q=1-p,age=Math.max(0,t-at);
  let y=0,x=0,scale=1,blur=0,alpha=p,glow=1;
  switch(name){
- case 'still':case 'word_hold':alpha=t>=at?1:0;break;
+ case 'caption_hold':case 'still':case 'word_hold':alpha=t>=at?1:0;break;
  case 'fade':break;
+ case 'quiet_reveal':alpha=p;y=q*8;break;
+ case 'word_highlight':scale=1+Math.sin(Math.PI*cl(age/.44))*.028;glow=1+.40*Math.sin(Math.PI*cl(age/.55));break;
  case 'fade_up':y=q*24;break;
  case 'focus_in':blur=q*12;break;
  case 'weight_drop':y=-q*36;scale=1+q*.055;break;

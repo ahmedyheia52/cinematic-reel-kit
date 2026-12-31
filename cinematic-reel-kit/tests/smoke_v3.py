@@ -37,6 +37,6 @@ def main():
                     assert mae<=.5 and changed<=.01,('nondeterministic',s['transition'],mae,changed)
                     assert a!=z,('visuals identical',s['transition'])
                     print(s['transition'],'ok',flush=True)
-                print('PASS: 75 IDs, 12 transitions, 10 camera/5 lighting modes represented, exact transcript order, deterministic seeking')
+                print('PASS: 75 IDs, current transition/camera/lighting catalogue represented, exact transcript order, deterministic seeking')
             finally:b.close()
 if __name__=='__main__':main()
