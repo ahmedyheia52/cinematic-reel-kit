@@ -2,7 +2,7 @@
 Builds mix.wav from the edit list. --isolate removes background music (keeps voice only). --sfx adds whooshes and pops. --music adds a soft synthetic bed (never for religious or solemn clips)."""
 import sys,wave,os,numpy as np
 from common import *
-p=sys.argv[1];O=sys.argv[2:];j=load(p);v3=j.get("editing",{}).get("version")==3;A=j["auto"];F=A["fps"];SR=48000;f=f"{p}/{j['src']}"
+p=sys.argv[1];O=sys.argv[2:];j=load(p);v3=j.get("editing",{}).get("version",0)>=3;A=j["auto"];F=A["fps"];SR=48000;f=f"{p}/{j['src']}"
 def rd(n):
     w=wave.open(n);return np.frombuffer(w.readframes(w.getnframes()),np.int16).reshape(-1,w.getnchannels()).astype(np.float32).T/32768
 def wr(n,a,r):

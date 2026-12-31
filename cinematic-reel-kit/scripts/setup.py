@@ -1,6 +1,6 @@
 """STEP 0. python3 setup.py      Checks the machine and gets what is missing. Safe to run again.
 Already inside the skill: 3D library, fonts, person cut-out model, voice isolation model, laptop scene.
-Only fetched when missing: Python packages (PyPI) and the speech model (npm registry, 250 MB, checked by SHA-256, three independent mirrors). GitHub and Hugging Face are never needed."""
+Only fetched when missing: Python packages, Whisper small model and official optional Arabic Vosk model. No audio is uploaded."""
 import sys,os,subprocess,shutil,tarfile,io,hashlib,urllib.request,importlib.util,time
 from common import *
 R="https://registry.npmjs.org/";SHA="ca732cb1379efc49417d028465f543d83a39de2c61f3027678de103dc404ce73"
@@ -53,9 +53,24 @@ def browser():
     for t in("swiftshader","al2023"): tarfile.open(fileobj=io.BytesIO(brotli.decompress(z.extractfile(f"package/bin/{t}.tar.br").read()))).extractall(BIN,filter="data")
     print("browser ready" if ok() else "!! No browser with WebGL could be started. Install Chrome or Chromium, then run setup.py again.")
 if __name__=="__main__":
-    if "--preview-only" in sys.argv:
+    if "--asr-only" in sys.argv:
+        from asr_setup import prepare_vosk
+        missing=[p for m,p in (("numpy","numpy"),("faster_whisper","faster-whisper")) if importlib.util.find_spec(m) is None]
+        try:
+            if missing:pip(*missing)
+            speech()
+        except Exception as e: print("WARNING: Whisper setup unavailable:",str(e)[:160])
+        vosk_ok=prepare_vosk()
+        whisper_ok=os.path.isfile(os.path.join(WHISPER,"model.bin"))
+        print("ASR SETUP:",{"whisper":whisper_ok,"vosk":vosk_ok})
+        sys.exit(0 if whisper_ok and vosk_ok else 2)
+    elif "--preview-only" in sys.argv:
         missing=[name for mod,name in (("PIL","pillow"),("playwright","playwright")) if importlib.util.find_spec(mod) is None]
         if missing:pip(*missing)
         browser();print("PREVIEW READY",HOME)
     else:
-        python_packages();ffmpeg();speech();browser();print("READY",HOME)
+        python_packages();ffmpeg();speech()
+        if "--single-asr" not in sys.argv:
+            from asr_setup import prepare_vosk
+            prepare_vosk()
+        browser();print("READY",HOME)
