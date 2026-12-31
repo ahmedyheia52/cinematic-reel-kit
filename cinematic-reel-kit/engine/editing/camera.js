@@ -15,7 +15,8 @@ export function directCamera(st,scene,t,map,THREE){
   const lights=[st.mainLight,st.rimLight].filter(Boolean).map(l=>[l,l.intensity,l.color.clone()]);
   const env=st.s.environmentIntensity;
   const {shot,focus,p}=selectShot(scene,t,map),dir=c.getWorldDirection(new THREE.Vector3());
-  const d=Math.max(3,c.position.length()),target=c.position.clone().addScaledVector(dir,d);
+  const d=Math.max(3,c.position.length()),target=st.focusTarget?st.focusTarget.clone():c.position.clone().addScaledVector(dir,d);
+  if(shot==='detail'&&st.detailFocus)target.copy(st.detailFocus);
   if(Array.isArray(focus)&&focus.length===3&&focus.every(Number.isFinite))target.set(...focus.map(v=>clamp(v,-1.65,1.65)));
   const v=c.position.clone().sub(target);
   let z=1,y=0,arc=0;
@@ -30,7 +31,7 @@ export function directCamera(st,scene,t,map,THREE){
     case 'reveal':z=.72+.25*p;arc=(1-p)*.22;break;
     case 'locked':case 'wide':default:break;
   }
-  if(z!==1||arc!==0||y!==0||focus){
+  if(z!==1||arc!==0||y!==0||focus||shot==='detail'&&st.detailFocus){
     v.multiplyScalar(z);v.applyAxisAngle(new THREE.Vector3(0,1,0),arc);v.y+=y;
     c.position.copy(target).add(v);c.lookAt(target);c.updateMatrixWorld(true);
   }

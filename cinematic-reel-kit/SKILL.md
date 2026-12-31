@@ -3,12 +3,12 @@ name: cinematic-reel-kit
 description: Autonomously makes a cinematic 9:16 reel from an uploaded talking video, Arabic or English, with verified word-synced captions, meaning-led 3D storytelling, camera cuts, transitions and clean voice. Use for "اعمل ريل", "اعمل الفيديو ده ريل سينمائي", "منتج الفيديو", "make a reel", or a scholar's talk sent with a request for a premium edit. No design questionnaire.
 ---
 
-# Cinematic Reel Kit V3 — autonomous director
+# Cinematic Reel Kit V4 — autonomous cinematic worlds
 
 **One uploaded talking clip + "اعمل ريل" = one finished vertical MP4 and cover.** You, the host assistant, are the director. Analyze, choose, execute, visually review and correct; do not make the user design the reel. Do not ask about brand, prop, cut, camera, palette or soundtrack unless they specifically want a choice. Use an actual supplied/saved brand if available; otherwise select a coherent palette and no invented logo or CTA. The laptop version is available on request, not a default render. Reply in the user's language.
 
 ## 0. Setup
-From the writable skill directory run `python3 scripts/setup.py`. The models, fonts and Three.js are bundled except the speech model (~250 MB, checksum verified) and required Python/browser dependencies. If setup cannot obtain a dependency, report it clearly; use supplied SRT/word timings if speech recognition is unavailable. Do not claim a completed render if a dependency failed. Read `references/directing.md` and `references/scenes.md`.
+From the writable skill directory run `python3 scripts/setup.py`. The models, fonts and Three.js are bundled except the speech model (~250 MB, checksum verified) and required Python/browser dependencies. If setup cannot obtain a dependency, report it clearly; use supplied SRT/word timings if speech recognition is unavailable. Do not claim a completed render if a dependency failed. Read `references/directing.md`, `references/scenes.md` and `references/worlds-v4.md`.
 
 ## 1. Inspect the clip, not just its filename
 `python3 scripts/inspect_clip.py VIDEO PROJECT`. Open `sheet.jpg` and `face.png`. Note existing captions, important facial expressions, original channel credit, crop, noise and possible underlying music. Decide the highest safe footage treatment:
@@ -30,7 +30,7 @@ Run `python3 scripts/director.py PROJECT analyze`. Read `analysis.json`: exact t
 python3 scripts/director.py PROJECT compile --plan director-plan.json --footage card
 python3 scripts/director.py PROJECT audit
 ```
-Use `--footage full` or `cutout` only when step 3 supports it; card is the conservative default. The compiler keeps every timed word and source frame in order, generates captions, motion and cover, clamps transitions within their neighbours. The host assistant selects meaning-led shots, transitions, emphasis, and word-cued actions. Plan a clear visual opening without moving later speech to the front. For a continuous metaphor, change camera inside the same 3D scene rather than resetting its animation. Keep transition choices restrained: cuts for decisive changes of thought, softer dissolves for reflection, a light reveal when the meaning genuinely changes to relief; not an effect at every cut. Use only permitted stock prop IDs. For stories and religious talks choose natural, symbolic illustrations; do not depict God, prophets or angels or fabricate religious text. Prefer a few strong visual ideas over many random props; don't make all reels identical.
+Use `--footage full` or `cutout` only when step 3 supports it; card is the conservative default. The compiler keeps every timed word and source frame in order, generates captions, motion and cover, clamps transitions within their neighbours. The host assistant selects meaning-led shots, transitions, emphasis, and word-cued actions. Plan a clear visual opening without moving later speech to the front. For a continuous metaphor, change camera inside the same 3D scene rather than resetting its animation. Keep transition choices restrained: cuts for decisive changes of thought, softer dissolves for reflection, a light reveal when the meaning genuinely changes to relief; not an effect at every cut. Use only permitted stock prop IDs. V4 automatically favors full-frame immersive worlds for the ten enhanced IDs listed in worlds-v4.md, with captions placed in safe shaded areas. Use them only when they support the story; otherwise choose the speaker or a simpler symbolic prop. Avoid the repeated miniature-on-a-pedestal composition. For stories and religious talks choose natural, symbolic illustrations; do not depict God, prophets or angels or fabricate religious text. Prefer a few strong visual ideas over many random props; don't make all reels identical.
 If you genuinely cannot author a semantic plan, `compile` without `--plan` runs the clearly labelled offline heuristic; it does not understand narrative like the host AI. The old manually authored project format and legacy transitions still work.
 
 ## 5. Sound, review, render
@@ -43,6 +43,7 @@ If you genuinely cannot author a semantic plan, `compile` without `--plan` runs 
 ## Reference and maintenance
 - `references/directing.md`: V3 plan, cuts, cameras, motion, audio, examples.
 - `references/scenes.md`: all original 75 props and manual format.
+- `references/worlds-v4.md`: immersive world selection, fallback and tests.
 - `scripts/make_reel.py` provides an optional CLI fallback with timed words or local speech model, not a substitute for the host's semantic and visual reviews.
 - `scripts/preview_props.py` renders standalone illustrations; `scripts/setup.py --preview-only` prepares the preview runtime.
 - When user asks for edits, retain the project, adjust plan, validate and render again. Never overwrite the source.

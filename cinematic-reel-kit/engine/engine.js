@@ -1,6 +1,6 @@
 // Data-driven film engine. Reads /project.json, optional /custom.js (extra props), draws any frame: frame(n) -> jpeg data URL
 import {THREE,R,GW,GH,cl,lerp,out3,out5,io,back,mk,PAL,configure3D,prepareScene} from './core3d.js';
-import {PROPS,STORY_SCENES,STORY_CUES} from './props.js';
+import {PROPS,STORY_SCENES,STORY_CUES,WORLD_PROPS} from './props.js';
 import {TRANSITIONS,transitionSpec,activeTransition,composite} from './editing/transitions.js';
 import {SHOTS,LIGHTS,directCamera} from './editing/camera.js';
 import {MOTIONS,wordMotion} from './editing/text-motion.js';
@@ -8,7 +8,7 @@ const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
 const F=A.fps,TOTAL=A.total;
 if(!Number.isFinite(F)||F<=0||!Number.isInteger(TOTAL)||TOTAL<1||!Array.isArray(A.segs)||!A.segs.length||!Array.isArray(J.scenes)||!J.scenes.length)throw new Error('Invalid project.json: initialize auto and add at least one scene');
-const DRAFT=new URLSearchParams(location.search).get('draft')==='1';configure3D(DRAFT?'draft':J.quality3d||'cinematic');
+const DRAFT=new URLSearchParams(location.search).get('draft')==='1';configure3D(DRAFT?'draft':J.quality3d||'cinematic',J.visualStyle||'classic_props');
 try{const r=await fetch('/custom.js');if(r.ok)Object.assign(PROPS,(await import('/custom.js')).PROPS)}catch(e){console.error('custom.js: '+e)}
 if(J.keyFont==='brand'){const f=new FontFace('Brand',`url(/${J.brandFont})`,{weight:'100 900'});await f.load();document.fonts.add(f)}
 const KEY={cairo:'Cairo',brand:'Brand'}[J.keyFont]||'Ruqaa',KS=KEY=='Ruqaa'?1:.86;
@@ -42,7 +42,7 @@ function layout(sc){const L=(sc.lines||[]).map(l=>parse(l,sc.bg,sc._t??0,sc.text
   if(full){const A=[...T,...B];fit(A,FB-FT+(SAFE?0:20));let h=A.reduce((a,l)=>a+l.up+l.dn+GAP,-GAP),y=Math.min(FB,FT+Math.max(h,(FB-FT+h)/2))-h;for(const l of A){y+=l.up;l.y=y;y+=l.dn+GAP}t1=Math.min(t1==TOP0?9e3:t1,FT);continue}
   fit(T,card?764-TOP0:cut?600:620);let y=TOP0+(card||cut?0:26);if(card){const h=T.reduce((a,l)=>a+l.up+l.dn+GAP,-GAP);y=TOP0+Math.max(0,(764-TOP0-h)/2)}for(const l of T){y+=l.up;l.y=y;y+=l.dn+GAP}t1=Math.max(t1,y);
   fit(B,480);y=BOT0;for(const l of[...B].reverse()){y-=l.dn;l.y=y;y-=l.up+GAP}b1=Math.min(b1,y)}
- if(sc.prop&&b1-t1<560)warn.push(`only ${Math.round(b1-t1)}px left for the prop: use fewer or shorter lines`);
+ if(sc.prop&&!worldMode(sc)&&b1-t1<560)warn.push(`only ${Math.round(b1-t1)}px left for the prop: use fewer or shorter lines`);
  return{L,t1,b1,warn}}
 function drawText(g,L,t){for(const l of L){const ex=l.off!=null?io((t-l.off)/(l.motion==='classic'?.3:.12)):0;if(ex>=1)continue;g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=fnt(l.k,l.s);const s=l.s,sg=l.rtl?-1:1,x0=540-sg*l.tot/2,O=l.o||(l.o=order(l.ws,l.rtl)),mid=[],end=[];{let x=0;for(const i of O){mid[i]=x0+sg*(x+l.ms[i]/2);x+=l.ms[i];end[i]=x;x+=s*.24}}
  if(l.pc&&ex<1){const p=out5((t-Math.min(...l.ws.map(w=>w.at))+.06)/.4);if(p>0){let w=0,prev=0;O.forEach((i,k)=>{const d=Math.max(...O.slice(k).map(q=>out5((t-l.ws[q].at+.06)/.34)));w+=(end[i]-prev)*d;prev=end[i]});g.globalAlpha=1-ex;g.fillStyle=l.pc;g.beginPath();const a=x0-sg*s*.2,wd=w+s*.4*p;g.roundRect(l.rtl?a-wd:a,l.y-l.up,wd,l.up+l.dn,s*.12);g.fill();g.globalAlpha=1}}
@@ -64,6 +64,23 @@ const CB=A.card||[0,60,1080,1150];
 function card(g,b,u,m,sc){const w=920,h=Math.min(1000,w*CB[3]/CB[2]),x=80,y=790+(1000-h)/2*.6,e=sc.speakerShot?1:out5((u+.12)/.55),z=(sc.speakerShot==='locked'?1:sc.speakerShot==='closer'?1.025:1+cl(u,0,6)*.008)*punch(sc,u),k=lerp(.9,1,e);g.save();g.translate(540,y+h/2+(1-e)*120);g.scale(k,k);g.translate(-540,-(y+h/2));const o=26*out5((u-.1)/.5);g.fillStyle=m=='color'?P.cream:back2(m);g.beginPath();g.roundRect(x-o,y+o,w,h,40);g.fill();g.save();g.shadowColor=m=='dark'?ra(P.light,.35):'rgba(15,10,6,.42)';g.shadowBlur=60;g.shadowOffsetY=m=='dark'?0:24;g.fillStyle='#111';g.beginPath();g.roundRect(x,y,w,h,40);g.fill();g.restore();g.save();g.beginPath();g.roundRect(x,y,w,h,40);g.clip();g.imageSmoothingQuality='high';const zh=CB[2]*h/w;g.drawImage(b,CB[0],CB[1]+(CB[3]-zh)/2,CB[2],zh,540-w*z/2,y+h/2-h*z/2,w*z,h*z);g.restore();g.strokeStyle=m=='dark'?ra(P.light,.7):'rgba(255,255,255,.75)';g.lineWidth=5;g.beginPath();g.roundRect(x+2,y+2,w-4,h-4,38);g.stroke();g.restore()}
 function cutout(g,b,n,u,m,sc){const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))],s=sc.scale||A.cutScale||1.18,top=sc.headTop||880;let ox=Math.min(0,Math.max(W-W*s,540-h[0]*s)),oy=Math.min(top-HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n??src(sc._t))))][1]*s,0+top);if(1920*s+oy<1920)oy=1920-1920*s;if(m!='dark'){g.fillStyle=m=='color'?P.cream:back2(m);g.beginPath();g.arc(ox+h[0]*s,oy+h[1]*s+400,Math.max(0,400*back((u+.12)/.5)),0,7);g.fill();g.drawImage(b,ox,oy,W*s,H*s)}else{const q=cutout.c||(cutout.c=mk(W,H)),z=q.getContext('2d');z.globalCompositeOperation='copy';z.drawImage(b,ox,oy,W*s,H*s);z.globalCompositeOperation='destination-in';const r=z.createLinearGradient(0,1500,0,1860);r.addColorStop(0,'#000');r.addColorStop(1,'rgba(0,0,0,0)');z.fillStyle=r;z.fillRect(0,0,W,H);g.drawImage(q,0,0)}}
 /* ---- props ---- */
+// V4: opt-in by a compiled autonomous project, or explicitly per scene.
+// V3/manual projects keep the original 75 implementations and framing.
+const worldMode=sc=>!!WORLD_PROPS[sc.prop]&&!sc.footage&&sc.bg==='dark'&&J.quality3d!=='classic'&&
+  (sc.visual==='world'||(sc.visual!=='prop'&&J.visualStyle==='cinematic_world'));
+function renderSize(w,h){if(R.domElement.width!==w||R.domElement.height!==h)R.setSize(w,h,false);}
+function worldComposite(g,st,lay){
+  g.save();g.imageSmoothingQuality='high';g.drawImage(R.domElement,0,0,W,H);
+  // Soft, local contrast protection independent of geometry. Keep the rest
+  // of the portrait camera's world visible; never shrink it to a prop band.
+  const t=lay.t1,b=lay.b1,shade='rgba(5,10,9,';
+  if(t>TOP0+40){const e=Math.min(H,t+100),r=g.createLinearGradient(0,0,0,e);
+    r.addColorStop(0,shade+'.88)');r.addColorStop(Math.max(.05,Math.min(.90,(t-15)/e)),shade+'.66)');r.addColorStop(1,shade+'0)');g.fillStyle=r;g.fillRect(0,0,W,e);}
+  if(b<BOT0-20){const a=Math.max(0,b-140),r=g.createLinearGradient(0,a,0,H);
+    r.addColorStop(0,shade+'0)');r.addColorStop(Math.min(.75,Math.max(.05,(b-a+75)/(H-a))),shade+'.72)');r.addColorStop(1,shade+'.94)');g.fillStyle=r;g.fillRect(0,a,W,H-a);}
+  const v=g.createRadialGradient(540,940,650,540,940,1200);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');g.fillStyle=v;g.fillRect(0,0,W,H);g.restore();
+}
+
 const ST=new Map(),MAX_ACTIVE_PROPS=4,propCanvas=mk(GW,GH),propCtx=propCanvas.getContext('2d');
 // Sample the real geometry envelope once, across the authored shot. Stable
 // framing (not frame-by-frame zoom) preserves composition and keeps text safe.
@@ -90,7 +107,7 @@ function boundsAt(st){
 function cuesFor(sc,t){return sc.cover?(Array.isArray(sc.q)?sc.q:[sc._q??1.6]):(sc.cues||[]).map(c=>t-out(c));}
 function propOptions(sc){return {...(sc.opts||{}),_duration:Number.isFinite(sc._e)?Math.max(.25,sc._e-sc._t):undefined};}
 function frameEnvelope(d,st,sc,o){
-  if(!d.cinematic||o.fit===false||J.autoFrame===false||J.quality3d==='classic')return null;
+  if(d.world||!d.cinematic||o.fit===false||J.autoFrame===false||J.quality3d==='classic')return null;
   const dur=o._duration||4;let r=null;
   for(const u of sc.cover?[J.cover.u??2.5]:[.15,.30*dur,.56*dur,.80*dur,.96*dur]){
     d.draw(st,u,cuesFor(sc,sc._t+u),o);const b=boundsAt(st);if(!b)continue;
@@ -111,8 +128,11 @@ function getProp(d,sc,i,o){
   return st;
 }
 function prop(g,sc,i,t,u,lay){
-  const d=PROPS[sc.prop];if(!d){console.error('unknown prop '+sc.prop);return;}
-  const o=propOptions(sc),q=cuesFor(sc,t),st=getProp(d,sc,i,o);st.shake=0;d.draw(st,Math.max(0,u),q,o);const restore=directCamera(st,sc,t,out,THREE);try{R.render(st.s,st.c);}finally{restore();}
+  const d=worldMode(sc)?WORLD_PROPS[sc.prop]:PROPS[sc.prop];if(!d){console.error('unknown prop '+sc.prop);return;}
+  const o=propOptions(sc),q=cuesFor(sc,t),st=getProp(d,sc,i,o);st.shake=0;d.draw(st,Math.max(0,u),q,o);const w=d.world?(DRAFT?540:W):GW,h=d.world?(DRAFT?960:H):GH;
+  renderSize(w,h);st.c.aspect=w/h;st.c.updateProjectionMatrix();
+  const restore=directCamera(st,sc,t,out,THREE);try{R.render(st.s,st.c);}finally{restore();}
+  if(d.world){worldComposite(g,st,lay);return;}
   const y0=lay.t1-6,y1=lay.b1+6,mid=(y0+y1)/2;
   let k=Math.min(1.02,(y1-y0)/980),x=540-GW*k/2,y=mid-GH*k/2;
   if(st.envelope){
@@ -149,7 +169,7 @@ function overlay(g,s,t){if(s.outro)return;g.save();
 const a1=mk(W,H),b1=mk(W,H),ag=a1.getContext('2d',{willReadFrequently:true}),bgx=b1.getContext('2d',{willReadFrequently:true}),mx=mk(W,H),mg=mx.getContext('2d',{willReadFrequently:true}),PRE=.16,POST=.26;
 /* cover image: a still with its own words, "cover": {"at": 12.3, "bg":"dark", "footage":"full", "lines":[...]} */
 window.cover=async()=>{const c={bg:'dark',tr:'u',lines:[],...J.cover,cover:1,punch:false,_q:J.cover.q??1.6};c._t=0;c._l=layout(c);if(ST.has('cover')){disposeProp(ST.get('cover'));ST.delete('cover');}for(const l of c._l.L){l.off=null;for(const w of l.ws)w.at=-9}const t=J.cover.u??2.5,keep=SC.length;SC.push(c);const d=DIR[c.footage],n=(c.at||0)*F;if(d)await load(d,n);c._n=n;X.save();scene(X,keep,t);X.restore();SC.pop();return{u:cv.toDataURL('image/jpeg',.95),warn:c._l.warn}};
-window.TRANSITIONS=TRANSITIONS;window.SHOTS=SHOTS;window.MOTIONS=MOTIONS;window.TOTAL=TOTAL;window.PROPS=Object.keys(PROPS);window.STORY_SCENES=STORY_SCENES;window.STORY_CUES=STORY_CUES;
+window.TRANSITIONS=TRANSITIONS;window.SHOTS=SHOTS;window.MOTIONS=MOTIONS;window.TOTAL=TOTAL;window.PROPS=Object.keys(PROPS);window.WORLD_PROPS=Object.keys(WORLD_PROPS);window.STORY_SCENES=STORY_SCENES;window.STORY_CUES=STORY_CUES;
 window.INFO=SC.map((s,i)=>({i:i+1,start:+s._t.toFixed(2),end:+s._e.toFixed(2),footage:s.footage||(s.outro?'endcard':''),prop:s.prop||'',transition:s._transition?.type||(i?s.tr:(s.transition?.type||s.transition||"hard_cut")),transitionDuration:s._transition?+(s._transition.pre+s._transition.post).toFixed(3):i?.42:0,transitionBefore:s._transition?.pre??(i?.16:0),transitionAfter:s._transition?.post??(i?.26:0),camera:s.camera||'',warn:[
   ...s._l.warn,...(s._transition&&!s._transition.valid?['unknown transition']:[]),...(s._transition&&!Number.isFinite(s._transition.requested)?['invalid transition duration']:[]),...(s.camera&&!SHOTS.includes(s.camera)?['unknown camera']:[]),...((s.cameraMoves||[]).some(m=>!SHOTS.includes(m.to)||!Number.isFinite(m.at)||out(m.at)<s._t||out(m.at)>=s._e)?['unknown camera or invalid camera move']:[]),...(s.lighting&&!LIGHTS.includes(s.lighting)?['unknown lighting']:[]),...(s._l.L.some(l=>!MOTIONS.includes(l.motion))?['unknown text motion']:[]),...(s._e<=s._t?['scene times are not increasing']:[]),...(s._e-s._t<.9?['scene shorter than 0.9s']:[]),
   ...(s.prop&&!PROPS[s.prop]?['unknown prop: '+s.prop]:[]),

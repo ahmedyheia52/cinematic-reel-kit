@@ -155,3 +155,21 @@ Three tones and one accent. `light` is the accent as it glows on black.
 
 ## V3 additions
 The same 75 stock prop IDs are retained. The autonomous director now adds explicit scene entrance `transition` objects, `camera`, `cameraMoves`, `lighting`, and word-intact `textMotion` (also per line). Legacy scene JSON remains supported. For the complete new workflow and schema, read [directing.md](directing.md). The assistant authors indexed editorial choices; captions and source-time ranges are compiled from the verified transcript rather than manually rewritten.
+
+## V4: world-scale illustrations
+V4 introduces ten immersive replacements under the same IDs; all 75 old prop implementations remain available. The new full portrait renders do not use the floating pedestal or prop-band auto-framing. The V4 compiler chooses the immersive implementation on dark standalone prop shots. Use `visual:"prop"` per scene or `visualStyle:"classic_props"` to keep traditional layouts; `quality3d:"classic"` also falls back. Older V3 projects lacking the new flag are unchanged. Never overlay a dense landscape on live footage.
+
+| ID | Visual language / shot ideas |
+|---|---|
+| tree_storm | Rooted olive tree, weathered bark, uneven woodland floor, thousands of leaves, changing weather and light. Hero angle or roots detail. |
+| seed_grow | Low near-ground camera, rough mineral earth, imperfect cracks, staged stem and leaf growth. |
+| tunnel_light | Repeated weathered masonry, actual perspective depth and a far light source; camera moves through the passage. |
+| candle_hope | Tapered wax drips, wick, flame and motivated lighting in a dark setting. |
+| sunrise_hope | Deep rocky landscape and changing sun/sky; wide or slow reveal. |
+| ark_storm | Curved open hull, weathered planks, railing, roof, continuous waves and foam; no occupants. |
+| parting_sea | Tall animated water surfaces opening a passage in depth. Symbolic illustration, not historical reconstruction. |
+| ancient_cave | Irregular rock walls and deep cavern lighting; slow reveal, no occupants. |
+| heart_heal | Matching fracture contours, a restored stone heart and metal repair seam. |
+| ancient_well | Staggered stone masonry, slatted bucket and rope, landscape and high-angle shots. |
+
+These are original stylized procedural geometries, not scanned or photorealistic film assets. They intentionally use the existing bundled Three.js, local textures, seeded geometry and event times. Do not claim to reproduce a historical event literally. Use speaker/typography or the old prop mode if the world is not narratively relevant.

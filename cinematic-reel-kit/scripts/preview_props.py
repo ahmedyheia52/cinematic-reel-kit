@@ -22,7 +22,7 @@ LABELS={
 }
 PALETTE={'accent':'#0C7A50','light':'#D7B46B','color':'#0B6341','dark':'#07130F','cream':'#F3EDDF','ink':'#0B0A08'}
 
-def project(names,duration,quality,explicit=False):
+def project(names,duration,quality,explicit=False,legacy=False):
     f=24;step=round(duration*f);n=len(names)*step
     sc=[]
     for i,name in enumerate(names):
@@ -32,7 +32,7 @@ def project(names,duration,quality,explicit=False):
         o={'at':at,'bg':'dark','prop':name,'lines':lines}
         if explicit:o['cues']=[at+min(.65,duration*.25)]
         sc.append(o)
-    return {'quality3d':quality,'calm':True,'palette':PALETTE,'keyFont':'ruqaa','scenes':sc,
+    return {'visualStyle':'classic_props' if legacy else 'cinematic_world','quality3d':quality,'calm':True,'palette':PALETTE,'keyFont':'ruqaa','scenes':sc,
             'cover':{'at':0,'bg':'dark','prop':'tree_storm','q':1.6,'lines':[{'t':'الصبر على البلاء','role':'accent'}]},
             'auto':{'fps':f,'fpsFrac':str(f),'segs':[[0,n,0]],'speech':n,'total':n,'frames':n,'tail':0}}
 
@@ -56,6 +56,7 @@ def main():
     ap.add_argument('--samples',type=int,choices=[1,2,3],default=2)
     ap.add_argument('--duration',type=float,default=3.5)
     ap.add_argument('--explicit-cues',action='store_true')
+    ap.add_argument('--legacy',action='store_true',help='Use original miniature prop compositions')
     ap.add_argument('--seek-test',action='store_true')
     args=ap.parse_args()
     if not 1.5<=args.duration<=10:ap.error('--duration must be between 1.5 and 10 seconds')
@@ -67,7 +68,7 @@ def main():
         selected=args.only or names
         unknown=set(selected)-set(names)
         if unknown:raise SystemExit('Unknown prop(s): '+', '.join(sorted(unknown)))
-        save(str(pr),project(selected,args.duration,args.quality,args.explicit_cues))
+        save(str(pr),project(selected,args.duration,args.quality,args.explicit_cues,args.legacy))
         g.reload();g.wait_for_function('window.READY',timeout=60000)
         info=g.evaluate('window.INFO')
         errors=[];g.on('pageerror',lambda e:errors.append(str(e)))

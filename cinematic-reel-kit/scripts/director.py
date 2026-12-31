@@ -31,6 +31,7 @@ THEMES=[
  ('faith','دعاء صلاه صلاة ذكر تسبيح سجود prayer worship', ['prayer_beads','prayer_rug','prayer_hands','mosque_arch']),
  ('stories','بئر كهف قميص قمح سفينه سفينة سلة well cave basket', ['ancient_well','ancient_cave','grain_storage','river_basket']),
 ]
+WORLD_PROPS={'tree_storm','seed_grow','tunnel_light','candle_hope','sunrise_hope','ark_storm','parting_sea','ancient_cave','heart_heal','ancient_well'}
 def die(s):raise ValueError(s)
 def norm(s):
     s=re.sub(r'[\u064b-\u065f\u0670\u0640]','',s.lower())
@@ -93,7 +94,7 @@ def analyze(p,j,rows):
     for a,b in phrase_ranges(rows,end):
         phrases.append({'start':a,'end':b,'at':rows[a]['at'],'text':' '.join(r['word'] for r in rows[a:b])})
     info={'duration':end,'words':rows,'phrases':phrases,'audio':audio,'uncertain_word_indices':uncertain,
-          'catalogue':sorted(props_catalog()),'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
+          'catalogue':sorted(props_catalog()),'immersive_worlds':sorted(WORLD_PROPS),'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
     write(p/'analysis.json',info);return info
 def theme_for(rows):
     w=tokens(' '.join(r['word'] for r in rows))
@@ -204,19 +205,25 @@ def compile_plan(p,j,rows,plan,footage):
                 # Same 3D instance and animation; camera can cut inside without resetting.
                 q=rows[(a+e)//2]['at'];s['cameraMoves']=[{'at':q,'to':'detail' if mood=='tension' else 'hero' if mood=='hope' else 'arc'}]
             # Alternate visual compositions without breaking textual order.
-            if i%3==2:
+            if prop in WORLD_PROPS:
+                s['visual']='world'
+                # Full-frame scenery needs modest captions with predictable contrast.
+                for l in s['lines']:
+                    l['slot']='bottom' if i%3==2 else 'top'
+                    l['s']={'small':78,'mid':111,'accent':140}.get(l['role'],115)
+            elif i%3==2:
                 for l in s['lines']:l['slot']='bottom'
         elif source:
             s.update(footage=source,speakerShot='closer' if mood=='emphasis' and source=='full' else 'locked',punch=False)
         else:s['textMotion']='fade'
         scenes.append(s);decisions.append({'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240]});previous=s
     if not j.get('palette'):j['palette']=PALETTES.get(plan.get('palette'),PALETTES['faith'])
-    j['calm']=True;j['quality3d']='cinematic';j['editing']={'version':3,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
+    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':4,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
     j['scenes']=scenes
     first=next((s for s in scenes if s.get('prop')),scenes[0])
     idx=scenes.index(first);a,e=beats[idx]['start'],beats[idx]['end']
     excerpt=' '.join(r['word'] for r in rows[a:min(e,a+4)])
-    j['cover']={'at':first['at'],'bg':'dark','lines':[{'t':excerpt.replace('@','＠'),'role':'accent'}],**({'prop':first['prop'],'q':1.6} if first.get('prop') else {'footage':first.get('footage','card')})}
+    j['cover']={'at':first['at'],'bg':'dark','lines':[{'t':excerpt.replace('@','＠'),'role':'accent',**({'s':145} if first.get('prop') in WORLD_PROPS else {})}],**({'prop':first['prop'],'q':1.6,**({'visual':'world'} if first['prop'] in WORLD_PROPS else {})} if first.get('prop') else {'footage':first.get('footage','card')})}
     j.setdefault('device',{});j['device'].setdefault('chat',[])
     save(str(p),j);write(p/'director-decisions.json',{'mode':j['editing']['mode'],'preserved_words':len(rows),'preserved_source_frames':A['frames'],'decisions':decisions})
     return scenes

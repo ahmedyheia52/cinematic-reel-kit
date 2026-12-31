@@ -73,6 +73,7 @@ import {TAU,smooth,rng,cue,phase,safeScale,group,put,sphere,box,cyl,link,curveTu
   torus,sculpt,organic,WOOD,EARTH,LEAF,WATER,lightMat,storyStage,cameraPose,pedestal,
   leafMesh,particles,setParticles,waveSurface,animateWave,lightRings,spreadRings,FX,
   BARK,QUALITY,surfaceMaps,terrainPatch,debris,taperedGeometry,taperedBranch} from './core3d.js';
+export {WORLD_PROPS} from './world3d.js';
 import {oliveTree,poseOlive,mountain,waxFlame,waxBody,sculptHand,woodenHull,pageBlock,inflatedRelief,cloudSprite} from './natural3d.js';
 
 const S=(q,u,at=1,d=1.5,i=0)=>smooth(phase(q,u,i,at,d));

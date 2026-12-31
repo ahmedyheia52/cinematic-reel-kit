@@ -1,4 +1,4 @@
-# V3 — directing a reel from a single talking clip
+# V4 — directing a reel from a single talking clip
 
 The assistant using the skill is the **semantic director**, not the user and not a fixed keyword template. The Python compiler turns the director's decisions into deterministic source-time scenes. The optional offline fallback uses timing and broad themes only. It cannot understand the story, reliably infer intent from voice, invent new 3D models, or visually review its own result.
 
@@ -64,3 +64,6 @@ Explicit transitions are scene entrance transitions. Default durations vary, con
 - `preview` makes 540×960 draft MP4; `final` renders 1080×1920 and verifies exact frame count. Draft lighting may differ in shadows; final is authoritative.
 - Keep original dialogue throughout; original audio may contain background music until successfully isolated. No new music or SFX by default. Review the processed sound, especially if isolated.
 - Offline CLI: `python3 scripts/make_reel.py VIDEO PROJECT --words words.json --workers 1`. Requires setup, uses conservative footage treatment, requires a new directory. Add `--plan FILE` for a host-authored indexed plan, `--srt FILE` for supplied subtitles. Offline fallback is not a semantic AI and its contact sheets require visual review.
+
+
+V4 compiler selects the world variant automatically for ten stock IDs. See worlds-v4.md and scenes.md. The semantic plan schema and source preservation remain unchanged.

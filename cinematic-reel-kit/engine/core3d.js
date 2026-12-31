@@ -9,10 +9,10 @@ export const out3=x=>1-Math.pow(1-cl(x),3),out5=x=>1-Math.pow(1-cl(x),5),io=x=>{
 export const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
 export const R=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
 R.setSize(GW,GH,false);R.setPixelRatio(1);
-export const QUALITY={mode:'cinematic',shadows:true,texture:true};
-export function configure3D(mode='cinematic'){
+export const QUALITY={mode:'cinematic',shadows:true,texture:true,rich:false};
+export function configure3D(mode='cinematic',style='classic_props'){
   if(!['cinematic','draft','classic'].includes(mode))throw new Error('Unknown 3D quality: '+mode);
-  Object.assign(QUALITY,{mode,shadows:mode==='cinematic',texture:mode!=='classic'});
+  Object.assign(QUALITY,{mode,shadows:mode==='cinematic',texture:mode!=='classic',rich:style==='cinematic_world'&&mode!=='classic'});
   R.outputColorSpace=THREE.SRGBColorSpace;
   R.toneMapping=mode==='classic'?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;
   R.toneMappingExposure=mode==='classic'?1:1.08;
@@ -179,8 +179,10 @@ function valueNoise(x,y,periodX,periodY,seed=11){
   return lerp(lerp(h(ix,iy),h(ix+1,iy),a),lerp(h(ix,iy+1),h(ix+1,iy+1),a),b);
 }
 export function surfaceMaps(kind='stone'){
-  if(surfaceCache.has(kind))return surfaceCache.get(kind);
-  const N=256,c=mk(N,N),h=mk(N,N),cg=c.getContext('2d'),hg=h.getContext('2d'),ci=cg.createImageData(N,N),hi=hg.createImageData(N,N);
+  const key=kind+(QUALITY.rich?'_v4_'+QUALITY.mode:'_v3');
+  if(surfaceCache.has(key))return surfaceCache.get(key);
+  const N=QUALITY.rich&&QUALITY.mode==='cinematic'?512:256,c=mk(N,N),h=mk(N,N),cg=c.getContext('2d'),hg=h.getContext('2d'),ci=cg.createImageData(N,N),hi=hg.createImageData(N,N);
+  const rc=QUALITY.rich?mk(N,N):null,rg=rc?.getContext('2d'),ri=rg?.createImageData(N,N);
   const scales={stone:.10,earth:.14,wood:.07,bark:.15,leaf:.032,paper:.013,cloth:.035,leather:.065,metal:.026,wax:.015,skin:.014,water:.035};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const u=x/N,v=y/N,n=(px,py,sd)=>valueNoise(u*px,v*py,px,py,sd);
@@ -201,14 +203,24 @@ export function surfaceMaps(kind='stone'){
       if(kind==='earth')a=.2*broad+.24*mid+.36*fine+.20*grain;
       shade=(kind==='wax'||kind==='skin'||kind==='metal'? .90:.70)+.25*a+.06*broad;
     }
+    if(QUALITY.rich){
+      const micro=n(96,96,23),variation=.5+.5*Math.sin(TAU*(u*2.3+v*3.1+.21*mid));
+      if(kind==='stone'||kind==='earth'){a=cl(a+.12*(micro-.5));shade*=.86+.18*variation+.07*mid;}
+      if(kind==='bark'||kind==='wood'){a=cl(a+.10*(micro-.5));shade*=.82+.20*broad+.05*micro;}
+      if(kind==='leaf')shade*=.91+.09*micro;
+    }
     const i=(y*N+x)*4,L=Math.round(cl(shade)*255),H=Math.round(cl(a)*255);
     ci.data.set([L,L,L,255],i);hi.data.set([H,H,H,255],i);
+    if(ri){const Rv=Math.round(cl(.83+.15*broad+.05*fine)*255);ri.data.set([Rv,Rv,Rv,255],i);}
+
   }
   cg.putImageData(ci,0,0);hg.putImageData(hi,0,0);
   const cm=new THREE.CanvasTexture(c),bm=new THREE.CanvasTexture(h);
   cm.colorSpace=THREE.SRGBColorSpace;bm.colorSpace=THREE.NoColorSpace;
   for(const t of[cm,bm]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,R.capabilities.getMaxAnisotropy());t.userData.reelShared=true;}
-  const result={map:cm,bumpMap:bm,bumpScale:scales[kind]??.06};surfaceCache.set(kind,result);return result;
+  const result={map:cm,bumpMap:bm,bumpScale:scales[kind]??.06};
+  if(ri){rg.putImageData(ri,0,0);const rm=new THREE.CanvasTexture(rc);rm.colorSpace=THREE.NoColorSpace;rm.wrapS=rm.wrapT=THREE.RepeatWrapping;rm.anisotropy=cm.anisotropy;rm.userData.reelShared=true;result.roughnessMap=rm;}
+  surfaceCache.set(key,result);return result;
 }
 export function taperedGeometry(points,radii,{segments=32,sides=12,rough=.075,seed=1}={}){
   const path=new THREE.CatmullRomCurve3(points.map(v=>v.isVector3?v:V(...v)),false,'centripetal');
