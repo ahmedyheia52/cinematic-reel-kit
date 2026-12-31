@@ -173,7 +173,7 @@ function bookModel(p,{sacred=false,scale=1}={}){
 function bookPose(b,k,page=0){b.L.rotation.z=-1.47*(1-k);b.R.rotation.z=1.47*(1-k);b.turn.visible=k>.94;b.turn.rotation.z=page*Math.PI;}
 function candleModel(p,height=2){
   const g=group(p),wax=organic(0xe0cda5,.79,'wax'),body=waxBody(g,height,wax);
-  const top=group(g),wick=taperedBranch(top,[[0,0,0],[.015,.10,0],[.035,.16,0]],[.033,.030,.018],INK(),{segments:9,sides:8,rough:.04}),flame=waxFlame(top);
+  const top=group(g),wick=taperedBranch(top,[[0,0,0],[.015,.10,0],[.035,.16,0]],[.033,.030,.018],INK(),{segments:9,sides:8,rough:.04}),flame=waxFlame(top,1.5);
   flame.position.y=.11;
   const light=new THREE.PointLight(0xffb85e,0,7,2);top.add(light);light.position.y=.31;
   const drips=Array.from({length:6},(_,i)=>{const a=i*2.399,m=sphere(g,.053+.016*rng(i),wax,Math.sin(a)*.345,height-.24-i*.10,Math.cos(a)*.345);m.scale.y=2.4+1.6*rng(i+4);return m;});

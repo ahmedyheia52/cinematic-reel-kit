@@ -228,6 +228,15 @@ export function leafGeometry(length=.65,width=.22,bend=.13){
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
+let PLATE=null;
+function plateFade(){
+  if(PLATE)return PLATE;
+  const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');
+  const g=q.createRadialGradient(128,128,8,128,128,128);
+  g.addColorStop(0,'#ffffff');g.addColorStop(.78,'#ffffff');g.addColorStop(.93,'#7a7a7a');g.addColorStop(1,'#000000');
+  q.fillStyle=g;q.fillRect(0,0,256,256);
+  PLATE=new THREE.CanvasTexture(c);PLATE.needsUpdate=true;return PLATE;
+}
 export function terrainPatch(parent,r=2.1,y=-1.56,h=.25,m=EARTH(),seed=3){
   const ps=[0,0,0],uv=[.5,.5],colors=[.96,.94,.90],idx=[],S=64,L=9;
   const color=(a)=>{colors.push(a,a*.98,a*.94);};
@@ -244,7 +253,11 @@ export function terrainPatch(parent,r=2.1,y=-1.56,h=.25,m=EARTH(),seed=3){
   const bottom=ps.length/3;ps.push(0,-h,0);uv.push(.5,.5);color(.68);
   for(let j=0;j<S;j++){const a=1+(L+1)*S+j,b=1+(L+1)*S+(j+1)%S;idx.push(bottom,a,b);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
-  const mat=m.clone();mat.vertexColors=true;return put(parent,g,mat,0,y,0);
+  const mat=m.clone();mat.vertexColors=true;
+  // The model sits on the page, not on a pale plate: the ground is pulled
+  // toward the page colour and its outer rim dissolves into it.
+  if(PAL&&PAL.dark){mat.color=new THREE.Color(mat.color).lerp(new THREE.Color(PAL.dark),.58);mat.transparent=true;mat.alphaMap=plateFade();mat.needsUpdate=true;}
+  return put(parent,g,mat,0,y,0);
 }
 // Small, asymmetrical stone chips around a root/ground patch. The user sees
 // actual shadowed surface detail rather than the silhouette of a flat disk.
