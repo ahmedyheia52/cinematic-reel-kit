@@ -23,6 +23,10 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),ra=(h,a)=>`rgba(${rgb(h
 const lum=h=>{const[r,g,b]=rgb(h).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return r*.2126+g*.7152+b*.0722},con=(a,b)=>{a=lum(a);b=lum(b);return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
 const im=async(u,o)=>createImageBitmap(await(await fetch(u)).blob(),o);
 let LG=null;if(J.logo!==false&&A.logo)LG={d:await im('/logo_dark.png',{resizeHeight:300,resizeQuality:'high'}),l:await im('/logo_light.png',{resizeHeight:300,resizeQuality:'high'})};if(LG){const r=await fetch('/logo_color.png');LG.c=r.ok?await createImageBitmap(await r.blob(),{resizeHeight:300,resizeQuality:'high'}):LG.d}
+/* The supplied mark is white ink. On a light page it would disappear, so logoInk recolours
+   the light-background variant only; dark scenes keep the white mark. */
+async function tintMark(img,hex){const c=mk(img.width,img.height),x=c.getContext('2d');x.drawImage(img,0,0);x.globalCompositeOperation='source-in';x.fillStyle=hex;x.fillRect(0,0,c.width,c.height);return c}
+if(LG&&J.logoInk)LG.l=await tintMark(LG.l,J.logoInk);
 const out=s=>{for(const[a,b,o]of A.segs){if(s*F<b)return(o+Math.max(0,s*F-a))/F}return A.speech/F};
 const src=t=>{const n=t*F;for(const[a,b,o]of A.segs)if(n<o+b-a)return a+Math.max(0,n-o);const e=A.segs.at(-1);return e[1]+(n-A.speech)};
 /* ---- text ---- */
@@ -72,7 +76,7 @@ let HD=null;if(J.scenes.some(s=>s.footage=='cutout'))HD=await(await fetch('/head
 function punch(sc,u){if(sc.punch===false||J.punch===false)return 1;if(sc._p===undefined){const l=sc._l.L.find(l=>l.k>700&&!l.group)||null,at=typeof sc.punch=='number'?out(sc.punch):l?l.ws[0].at:null;sc._p=at==null||at-sc._t<.35?null:at-sc._t}return sc._p==null?1:1+(J.calm?.035*io((u-sc._p)/1.1):.075*out5((u-sc._p+.05)/.4))}
 /* The clip at its own size. If it covers the frame nothing is added; any gap is filled with one solid
    colour whose edge dissolves into the clip. Never a blur or a repeated image. */
-function page(g,b,u,sc){const s=sc.scale||1,w=1080*s,h=w*(b.height/b.width),z=1+cl(u,0,6)*.008,fill=sc.fill||P.dark,d=rgb(fill);
+function page(g,b,u,sc){const s=sc.scale||1,w=1080*s,h=w*(b.height/b.width),z=1+cl(u,0,6)*.008,fill=sc.fill||(sc.bg=='cream'?(P.page||P.cream):P.dark),d=rgb(fill);
  const fx=sc.focusX!=null?cl(sc.focusX,0,1):.5,x=540-w*z/2-(w*z-1080)*(fx-.5)*1.0,y0=(sc.y!=null?sc.y:0),y=y0+h*(1-z)/2,gapB=y+h*z<1917,gapT=y>3,gapS=w*z<1077;
  g.save();if(gapB||gapT||gapS){g.fillStyle=fill;g.fillRect(0,0,1080,1920)}g.imageSmoothingQuality='high';g.drawImage(b,x,y,w*z,h*z);g.restore();
  if(gapB){const fade=Math.min(280,h*z*.45);const r=g.createLinearGradient(0,y+h*z-fade,0,y+h*z);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.5,`rgba(${d},.55)`);r.addColorStop(1,`rgba(${d},1)`);g.save();g.fillStyle=r;g.fillRect(0,y+h*z-fade,1080,fade+1);g.restore()}
