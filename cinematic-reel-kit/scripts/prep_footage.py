@@ -3,20 +3,21 @@
  --bw            clean black and white                                       --denoise 0..1 temporal denoise (old tape 0.8, phone 0.2)
  --caption x,y,w,h  remove light burned-in captions inside this box (source px)   --crop x,y,w,h   use only this part of the source (px)
  --focus X       horizontal centre 0..1 when a landscape source is cropped to 9:16   --cutout   also cut the person out (only for crisp footage)
+ --fit           keep the source's own framing at 1080 wide instead of cropping it to 9:16 (needed by the page mode)
  --rows A,B      part of the 1080x1920 frame shown inside the card, default 60,1210     --preview    only 6 frames, writes prep.jpg
 Never use AI face restoration on real people: it invents features."""
 import argparse,os,shutil,numpy as np,cv2
 from common import *
-a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a=a.parse_args()
+a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a.add_argument("--fit",action="store_true");a=a.parse_args()
 p=a.p;j=load(p);A=j["auto"];f=f"{p}/{j['src']}";i=probe(f);W,H=i["w"],i["h"]
 cx,cy,cw,ch=map(int,a.crop.split(",")) if a.crop else (0,0,W,H)
-wide=cw/ch>.62
+wide=cw/ch>.62 and not a.fit
 if wide and not a.crop: nw=int(ch*9/16)//2*2;cx=int(np.clip(a.focus*W-nw/2,0,W-nw));cw=nw
 fw=1080;fh=round(1080*ch/cw/2)*2;d=a.denoise;tone="zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p," if i["hdr"] else ""
 vf=f"{tone}fps={A['fpsFrac']},"+(f"hqdn3d={2.5*d}:{2*d}:{6*d}:{6*d}," if d>0 else "")+f"crop={cw}:{ch}:{cx}:{cy}"
 if a.preview: sel="+".join(f"eq(n,{int(n)})" for n in np.linspace(.08,.92,6)*A["frames"]);vf+=f",select='{sel}'"
 v=subprocess.Popen(["ffmpeg","-v","error","-i",f,"-vf",vf,*passthrough(),"-f","rawvideo","-pix_fmt","bgr24","-"],stdout=subprocess.PIPE)
-q=f"{p}/{'prev' if a.preview else 'q'}";shutil.rmtree(q,ignore_errors=True);os.makedirs(q)
+q=f"{p}/{'prev' if a.preview else ('f' if a.fit else 'q')}";shutil.rmtree(q,ignore_errors=True);os.makedirs(q)
 if a.scan:
     P=64;L=ch+2*P;fr=np.fft.rfftfreq(L);no=np.ones_like(fr)
     for h in(1,2,3):
@@ -50,9 +51,11 @@ while True:
         for k in(1,2): y[...,k]=128+(y[...,k]-128)*np.clip(gain,.7,1.8)*(sat-hi)
         y[...,0]=Y2;g=cv2.cvtColor(np.clip(y,0,255).astype(np.uint8),cv2.COLOR_YCrCb2BGR)
     g=cv2.resize(g,(fw,fh),interpolation=cv2.INTER_LANCZOS4 if fw>cw else cv2.INTER_AREA);s=cv2.GaussianBlur(g,(0,0),2.4);g=cv2.addWeighted(g,1.5,s,-.5,0)
-    F=np.zeros((1920,1080,3),np.uint8);h=min(1920,fh);F[:h]=g[:h]
-    if fh<1920: F[h:]=(cv2.GaussianBlur(g[-40:],(0,0),25).mean((0,1))*.4).astype(np.uint8)
-    cv2.imwrite(f"{q}/{n}.jpg",F,[1,93])
+    if a.fit: cv2.imwrite(f"{q}/{n}.jpg",g,[1,93])   # the source's own size, nothing added
+    else:
+        F=np.zeros((1920,1080,3),np.uint8);h=min(1920,fh);F[:h]=g[:h]
+        if fh<1920: F[h:]=(cv2.GaussianBlur(g[-40:],(0,0),25).mean((0,1))*.4).astype(np.uint8)
+        cv2.imwrite(f"{q}/{n}.jpg",F,[1,93])
     if sess:
         mw=720;mh=round(720*ch/cw/16)*16;z=cv2.cvtColor(cv2.resize(raw,(mw,mh)),cv2.COLOR_BGR2RGB).transpose(2,0,1)[None].astype(np.float32)/255;_,al,*rec=sess.run(None,{"src":z,"r1i":rec[0],"r2i":rec[1],"r3i":rec[2],"r4i":rec[3],"downsample_ratio":np.array([.4],np.float32)})
         al=cv2.resize((al[0,0]*255).clip(0,255).astype(np.uint8),(fw,fh),interpolation=cv2.INTER_CUBIC);al=np.clip((al.astype(np.float32)-18)*255/222,0,255).astype(np.uint8);k,lab,st,_=cv2.connectedComponentsWithStats((al>100).astype(np.uint8))

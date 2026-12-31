@@ -22,7 +22,8 @@
 
 - **All times are seconds in the source clip**, even after cuts. `word@time` is when it is spoken. A word without a time appears with the one before it (at scene start for the first word). Use `_` for a space inside one word group.
 - `at`: scene start, about 0.1 s before its first word. `bg`: `cream`, `dark`, `color`. `tr` (how this scene enters): `u` up, `l` side, `z` zoom.
-- `footage`: `full` (always `bg: dark`), `card`, `cutout` (options `scale`, `headTop`). Legacy scenes have footage or a prop, not both. V6 explicitly supports compositing with speaker_card / speaker_cutout and one prop or authorized B-roll background; see director-v6.md.
+- `footage`: `full` (always `bg: dark`), `card`, `cutout` (options `scale`, `headTop`), `page` (options `scale`, `y`, `fill`).
+  `page` keeps the clip at its own size and aspect on one solid colour: if the clip covers the frame nothing is added, and if it leaves a gap the solid fills it and dissolves into the clip so the screen is never split. Never a blur and never a repeated copy of the clip. Prepare its footage with `prep_footage.py PROJECT --fit` so the source keeps its own framing. Legacy scenes have footage or a prop, not both. V6 explicitly supports compositing with speaker_card / speaker_cutout and one prop or authorized B-roll background; see director-v6.md.
 - Line options: `role`, `slot` (`top` default, `bottom`), `s` size, `strike` time (line through it), `out` time (disappears), `group` 0/1 (two sets of lines sharing the space one after the other: give the first set `out`).
 - Roles: `small` light connecting words, `mid`, `key` main word, `huge` one or two short words, `accent` main word in colour, `pill` in a coloured box. Typical scene: small + key or accent + pill.
 - **English or mixed lines**: write words in normal reading order. A line with Arabic runs right to left and keeps English phrases inside it in English order; a line with no Arabic runs left to right.

@@ -121,7 +121,7 @@ def analyze(p,j,rows):
     info['visual_evidence']=visual_evidence(p,j)
     info['broll_catalog']=load_catalog(p)
     write(p/'visual-evidence.json',info['visual_evidence'])
-    info['editorial_options']={'palettes':sorted(PALETTES),'footage':['auto','card','full','cutout'],'composites':sorted(LAYOUTS),'overlays':sorted(OVERLAYS),'speaker_shots':sorted(SPEAKER_SHOTS),'camera':sorted(SHOTS),'transitions':sorted(TRANSITIONS),'text_motion':sorted(MOTIONS)}
+    info['editorial_options']={'palettes':sorted(PALETTES),'footage':['auto','card','full','cutout','page'],'composites':sorted(LAYOUTS),'overlays':sorted(OVERLAYS),'speaker_shots':sorted(SPEAKER_SHOTS),'camera':sorted(SHOTS),'transitions':sorted(TRANSITIONS),'text_motion':sorted(MOTIONS)}
     write(p/'analysis.json',info);return info
 def theme_for(rows):
     w=tokens(' '.join(r['word'] for r in rows))
@@ -165,7 +165,7 @@ def check_plan(plan,rows,catalog,broll=None):
         if b.get('broll') and b['broll'] not in broll:die(f'Beat {i}: unavailable authorized B-roll')
         if 'overlay' in b and b['overlay'] not in OVERLAYS:die(f'Beat {i}: invalid overlay')
         if 'speakerShot' in b and b['speakerShot'] not in SPEAKER_SHOTS:die(f'Beat {i}: invalid speaker shot')
-        if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
+        if b.get('footage') and b['footage'] not in ('card','full','cutout','page'):die(f'Beat {i}: unsupported footage')
         if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
         for k,choices in [('mood',MOODS),('camera',SHOTS),('lighting',LIGHTS),('textMotion',MOTIONS)]:
             if k in b and b[k] not in choices:die(f'Beat {i}: invalid {k}')
@@ -311,7 +311,7 @@ def audit(p,j,rows):
     r={'mode':j.get('editing',{}).get('mode'),'scenes':len(sc),'words':len(expected),'caption_words':len(actual),'full_source':A['segs']==[[0,A['speech'],0]],'issues':issues}
     write(p/'director-audit.json',r);print(json.dumps(r,ensure_ascii=False));return not issues
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a=a.parse_args()
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout','page'],default='auto');a=a.parse_args()
     p=Path(a.project).resolve();j=load(str(p));rows=get_words(p,j)
     if a.command=='audit':return 0 if audit(p,j,rows) else 1
     info=analyze(p,j,rows)
