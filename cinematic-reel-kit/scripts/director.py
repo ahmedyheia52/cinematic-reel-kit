@@ -12,6 +12,9 @@ from common import KIT,load,save
 from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, safe_mode, LAYOUTS,OVERLAYS,SPEAKER_SHOTS,NEW_CUTS,NEW_SHOTS,NEW_TEXT)
 from broll import load_catalog
 
+CARD_PLACEMENTS=('top','middle','bottom')
+TYPOGRAPHY_STYLES=('cinematic','editorial','quiet','statement')
+
 TRANSITIONS={'hard_cut','match_cut','soft_dissolve','dip_black','dip_color','light_reveal','foreground_wipe','zoom_blur','pass_through','soft_focus','slide_up','slide_left'} | NEW_CUTS
 SHOTS={'wide','medium','detail','hero','overhead','locked','push','pull','arc','reveal'} | NEW_SHOTS
 LIGHTS={'natural','low_key','hope','soft','silhouette'}
@@ -125,6 +128,8 @@ def analyze(p,j,rows):
     info['broll_catalog']=load_catalog(p)
     write(p/'visual-evidence.json',info['visual_evidence'])
     info['editorial_options']={'palettes':sorted(PALETTES),'footage':['auto','card','full','cutout'],'composites':sorted(LAYOUTS),'overlays':sorted(OVERLAYS),'speaker_shots':sorted(SPEAKER_SHOTS),'camera':sorted(SHOTS),'transitions':sorted(TRANSITIONS),'text_motion':sorted(MOTIONS)}
+    info['editorial_options']['card_placements']=list(CARD_PLACEMENTS)
+    info['editorial_options']['typography_styles']=list(TYPOGRAPHY_STYLES)
     write(p/'analysis.json',info);return info
 def theme_for(rows):
     w=tokens(' '.join(r['word'] for r in rows))
@@ -147,7 +152,17 @@ def fallback_legacy(info,footage):
         else:beats.append({'start':a,'end':b,'footage':footage,'mood':mood,'reason':'retain speaker, preserve context'})
         last_prop=choose
     return {'version':3,'mode':'offline_heuristic','palette':'faith','beats':beats}
-def fallback(info,footage):return plan_v6(info,footage,theme_for)
+def fallback(info,footage):
+    plan=plan_v6(info,footage,theme_for)
+    uncertain=set(info.get('uncertain_word_indices',[]))
+    # Offline lexical cue only (not a claim of spoken stress); leave neutral
+    # lines unaccented rather than guessing intent.
+    for beat in plan['beats']:
+        if beat.get('mood')=='neutral':continue
+        for i in range(beat['start'],beat['end']):
+            if i not in uncertain and theme_for([info['words'][i]])[0]>0:
+                beat['emphasisWords']=[i];break
+    return plan
 def check_plan(plan,rows,catalog,broll=None):
     broll=broll or {}
     beats=plan.get('beats')
@@ -168,6 +183,9 @@ def check_plan(plan,rows,catalog,broll=None):
         if b.get('broll') and b['broll'] not in broll:die(f'Beat {i}: unavailable authorized B-roll')
         if 'overlay' in b and b['overlay'] not in OVERLAYS:die(f'Beat {i}: invalid overlay')
         if 'speakerShot' in b and b['speakerShot'] not in SPEAKER_SHOTS:die(f'Beat {i}: invalid speaker shot')
+        if 'cardPlacement' in b and b['cardPlacement'] not in CARD_PLACEMENTS:die(f'Beat {i}: invalid cardPlacement')
+        if 'cardY' in b and (type(b['cardY']) not in (int,float) or not math.isfinite(b['cardY']) or not 0<=b['cardY']<=1920):die(f'Beat {i}: invalid cardY')
+        if 'typographyStyle' in b and b['typographyStyle'] not in TYPOGRAPHY_STYLES:die(f'Beat {i}: invalid typographyStyle')
         if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
         if b.get('prop'):b['prop']=WORLD_ALIASES.get(b['prop'],b['prop'])
         if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
@@ -177,6 +195,8 @@ def check_plan(plan,rows,catalog,broll=None):
         if tr is not None and tr not in TRANSITIONS:die(f'Beat {i}: invalid transition')
         for k in ('focusWord','cueWord'):
             if k in b and (type(b[k])!=int or not a<=b[k]<e):die(f'Beat {i}: invalid {k}')
+        for k in ('captionBreaks','emphasisWords'):
+            if k in b and (not isinstance(b[k],list) or any(type(x)!=int or not a<=x<e for x in b[k]) or len(set(b[k]))!=len(b[k])):die(f'Beat {i}: invalid {k}')
         if 'transitionBias' in b and b['transitionBias'] not in ('lead','carry','balanced'):die(f'Beat {i}: invalid transitionBias')
         if 'transitionDirection' in b and b['transitionDirection'] not in ('left','right'):die(f'Beat {i}: invalid transitionDirection')
         if 'transitionDuration' in b and (not isinstance(b['transitionDuration'],(int,float)) or not 0<=b['transitionDuration']<=1.2):die(f'Beat {i}: invalid transitionDuration')
@@ -187,37 +207,9 @@ def check_plan(plan,rows,catalog,broll=None):
     if next_!=n:die('Plan does not include every speech word')
     return beats
 def encode(r):return r['word'].replace('@','＠').replace('_','＿').replace(' ','_')+'@'+str(r['at'])
-def captions(rows,a,b,beat):
-    # Captions cover every timed word, divided into readable groups.
-    # No text is synthesized and no letters are split.
-    groups=[];u=a
-    while u<b:
-        e=u
-        while e<b and e-u<7 and (e==u or sum(len(rows[k]['word'])+1 for k in range(u,e+1))<=46) and (e==u or rows[e]['at']-rows[u]['at']<=3.25):e+=1
-        if e==u:e+=1
-        groups.append((u,e));u=e
-    L=[]
-    for g,(u,e) in enumerate(groups):
-        words=rows[u:e];length=sum(len(r['word']) for r in words)+len(words)-1
-        key=beat.get('focusWord')
-        # Choose the focus word only when it can remain in the spoken order.
-        lines=[]
-        if key is not None and u<=key<e and len(words)>=2:
-            if u<key:lines.append((u,key,'small'))
-            lines.append((key,key+1,'accent'))
-            if key+1<e:lines.append((key+1,e,'small'))
-        else:
-            cut=u+max(1,(e-u)//2)
-            if length>24 and e-u>=4:lines=[(u,cut,'small'),(cut,e,'mid')]
-            else:lines=[(u,e,'accent' if length<=15 else 'mid')]
-        for x,y,role in lines:
-            line={'t':' '.join(encode(r) for r in rows[x:y]),'role':role,'group':g,'motion':'fade' if role=='small' else beat.get('textMotion','focus_in')}
-            # Exit before the next group arrives, but never before the last
-            # word in this group has had a brief visible hold.
-            if g+1<len(groups):
-                next_t=rows[groups[g+1][0]]['at'];line['out']=round(max(rows[e-1]['at']+.06,next_t-.13),3)
-            L.append(line)
-    return L
+def captions(rows,a,b,beat,pauses=(),scene_end=None):
+    from typography import caption_lines
+    return caption_lines(rows,a,b,beat,encode,pauses,scene_end)
 def compile_plan(p,j,rows,plan,footage):
     A=j['auto'];F=A['fps'];end=A['speech']/F
     if len(A['segs'])!=1 or A['segs'][0]!=[0,A['speech'],0] or abs(A['speech']-A['frames'])>2:
@@ -226,8 +218,8 @@ def compile_plan(p,j,rows,plan,footage):
     broll=load_catalog(p);j['brollAssets']=broll
     evidence=visual_evidence(p,j) if v6 else {}
     if v6:write(p/'visual-evidence.json',evidence)
-    beats=check_plan(plan,rows,props_catalog(),broll);scenes=[];decisions=[]
-    previous=None
+    beats=check_plan(plan,rows,props_catalog(),broll);scenes=[];decisions=[];pauses=audio_stats(p).get('pauses',[])
+    previous=None;card_count=0
     for i,b in enumerate(beats):
         a,e=b['start'],b['end'];at=0 if i==0 else max(rows[a-1]['at']+.035,rows[a]['at']-.07)
         next_t=(max(rows[e-1]['at']+.035,rows[e]['at']-.07) if e<len(rows) else A['speech']/F+A.get('tail',0))
@@ -250,8 +242,12 @@ def compile_plan(p,j,rows,plan,footage):
             if mood=='hope' and prop and previous and previous.get('prop')!=prop:transition='light_reveal'
             elif mood in ('prayer','reflection') and prop and previous and previous.get('prop'):transition='soft_dissolve'
             else:transition='hard_cut'
-        s={'at':round(at,3),'bg':'dark','transition':{'type':transition},'lines':captions(rows,a,e,b),
+        s={'at':round(at,3),'bg':'dark','transition':{'type':transition},'lines':captions(rows,a,e,b,pauses,next_t),
            'textMotion':b.get('textMotion','fade' if mood in ('prayer','reflection') else 'focus_in')}
+        # Host can author a different style for a beat. Otherwise vary the voice
+        # deterministically, maintaining one visual style throughout each scene.
+        choices=('quiet','cinematic') if mood in ('prayer','reflection') else ('statement','cinematic') if mood in ('emphasis','tension') else ('cinematic','editorial')
+        s['typographyStyle']=b.get('typographyStyle') or choices[i%2]
         if 'transitionDuration' in b:s['transition']['duration']=b['transitionDuration']
         if 'transitionBias' in b:s['transition']['before']={'lead':.67,'carry':.20,'balanced':.50}[b['transitionBias']]
         if 'transitionDirection' in b:s['transition']['direction']=b['transitionDirection']
@@ -264,25 +260,22 @@ def compile_plan(p,j,rows,plan,footage):
             elif next_t-at>5.5 and mood in ('story','tension','hope'):
                 # Same 3D instance and animation; camera can cut inside without resetting.
                 q=rows[(a+e)//2]['at'];s['cameraMoves']=[{'at':q,'to':'detail' if mood=='tension' else 'hero' if mood=='hope' else 'arc'}]
-            # Alternate visual compositions without breaking textual order.
+            # World grade stays coherent; the renderer finds available space.
             if prop in WORLD_PROPS:
                 s['visual']='world';s['grade']=WORLD_PROFILES[prop]['grade']
-                # Full-frame scenery needs modest captions with predictable contrast.
-                for l in s['lines']:
-                    l['slot']='bottom' if i%3==2 else 'top'
-                    l['s']={'small':78,'mid':111,'accent':140}.get(l['role'],115)
-            elif i%3==2:
-                for l in s['lines']:l['slot']='bottom'
+
         if source:
+            if 'cardPlacement' in b:s['cardPlacement']=b['cardPlacement']
+            if 'cardY' in b:s['cardY']=b['cardY']
             shot=b.get('speakerShot','closer' if mood=='emphasis' and source=='full' else 'locked')
             s.update(footage=source,speakerShot=shot,punch=False)
+            if source=='full':
+                # Normalized face boxes from the nearby prepared source samples.
+                near=[x for x in evidence.get('samples',[]) if x.get('face') and at-2<=x['at']<=next_t+2]
+                if near:s['captionFaces']=[x['face'] for x in near]
         if composite:
             s['composite']=composite
-            # Captions stay in their own top band. Background then speaker,
-            # then caption/brand, never two competing text layers.
-            for l in s['lines']:l['slot']='top';l['s']={'small':70,'mid':105,'accent':130}.get(l['role'],100)
-        elif b.get('broll'):
-            for l in s['lines']:l['slot']='top';l['s']={'small':74,'mid':106,'accent':132}.get(l['role'],105)
+
         elif not prop and not source:s['textMotion']='fade'
         scenes.append(s);decisions.append({'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing')});previous=s
     if not j.get('palette'):
@@ -295,9 +288,18 @@ def compile_plan(p,j,rows,plan,footage):
         if 'grade' in s:last_grade=s['grade']
         else:s['grade']=last_grade
     j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
+    j['typography']={'version':9,'mode':'adaptive'}
     j['scenes']=scenes
     if v6:
         quality=qc_scenes(p,j,rows,decisions);write(p/'director-qc.json',quality)
+    # Assign positions after visual QC, including card downgrades. Old V9
+    # project.json without a position retains the original bottom default.
+    for scene,decision in zip(scenes,decisions):
+        if scene.get('footage')=='card':
+            scene.setdefault('cardPlacement',('bottom','top')[card_count%2]);card_count+=1
+            decision['cardPlacement']=scene['cardPlacement']
+            if 'cardY' in scene:decision['cardY']=scene['cardY']
+        decision['typographyStyle']=scene['typographyStyle']
     first=next((s for s in scenes if s.get('prop')),scenes[0])
     idx=scenes.index(first);a,e=beats[idx]['start'],beats[idx]['end']
     excerpt=' '.join(r['word'] for r in rows[a:min(e,a+4)])

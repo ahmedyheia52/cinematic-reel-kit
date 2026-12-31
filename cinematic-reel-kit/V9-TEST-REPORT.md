@@ -1,0 +1,16 @@
+# V9 — corrected card geometry and adaptive typography verification
+
+Version stays V9. The full 96-entry uploaded V9 archive and the 13-entry supplied overlay were read, CRC-checked and inventoried before editing. The overlay contents matched the full version byte-for-byte. Text source files were scanned and Python/JSON parsed; binary inputs were checked and preserved. Card renderer, composite renderer, typography engine, director/compiler, rendering/cache pipeline, fonts and associated tests were reviewed together.
+
+## Verified on this build
+- **46 Python tests passed, 1 real-browser test skipped (47 total).** Includes all existing unit tests, compiler explicit/automatic placement and typography styles, exact word sequence, old cache revision rejection, in-memory project/crop changes, prepared frame and font changes.
+- **Five JS suites passed.** Card geometry tests record actual `drawFramedCard` / `speakerComposite` Canvas commands. For both top and bottom cards, the expected center is independently calculated from the recorded frame edges and safe bounds and compared to measured block placement within 2 pixels. Covers center ties preferring above, explicit placement, crop and safe-area changes, composite cards, narrow-band fitting, stale zones, full face safety fallback, protected card transitions and four font presets. Existing full/prop negative-space, contrast (576 combinations), transition, motion, raster-profile and memory tests still pass.
+- Default source crop 1080×1150, safe y=238..1590: block center is y=520.111… for the bottom card and y=1416.814… for the top card; x=540 in both. These are different centers due to actual frame geometry, not a hard-coded caption center.
+- All 75 stock worlds pass geometry and seek-repeat tests, 16 camera presets. These tests do not use WebGL.
+- Python bytecode and JavaScript syntax checks passed. The two new Noto Arabic font files were checked against their embedded OFL metadata and original byte content. Cairo and Aref Ruqaa remain intact. All four font families are bundled; clients need not access an external font provider.
+- Cache remains deterministic and once per scene, public version 9, internal cache revision changed. Plain/composite card zones use shared frame geometry without frame-sampling overhead, and final profile stays 1080×1920 CPU-only. No additional ML models.
+
+## Explicit limitations
+The Chromium binary cannot launch here (system wrapper target is missing; Playwright browser is not installed). A real-browser integration test is included to verify actual engine placement, stale lock rejection, bundled font loading, and 1080×1920 image output on Instinct. It was **skipped**, not passed. Actual Arabic glyph rasterization on live footage and measured render speed are still unverified. In cards, the region is the unoccupied full-width vertical area within the existing safe zone, not semantic segmentation of the world behind a composite. Soft shadows are excluded from occupied geometry; the opaque backing is included. The measured block center is not an optical pixel centroid. Review actual frames on Instinct.
+
+See root README.md and references/typography-v9.md for operating instructions and assumptions.

@@ -44,7 +44,7 @@ export function decorativeOverlay(g,id,t,w,h,light='#e6c47f'){
   }
   g.restore();
 }
-export function speakerComposite(g,img,layout,w,h,{head,light='#e6c47f',motion={zoom:1,x:0},crop}={}){
+export function speakerComposite(g,img,layout,w,h,{head,light='#e6c47f',motion={zoom:1,x:0},crop,cardRect}={}){
   g.save();
   // Intentional portrait layout: top text safe band, world in the middle,
   // speaker anchored in lower region. The card is a distinct inset not a
@@ -59,7 +59,7 @@ export function speakerComposite(g,img,layout,w,h,{head,light='#e6c47f',motion={
     // original remains untouched; no face regeneration or invented body.
     g.drawImage(img,x,y,iw,ih);
   }else{
-    const cw=w*.63,ch=h*.29,x=(w-cw)/2,y=h*.57,rad=28;
+    const cw=cardRect?.w??w*.63,ch=cardRect?.h??h*.29,x=cardRect?.x??(w-cw)/2,y=cardRect?.y??h*.57,rad=28;
     g.save();g.shadowColor='rgba(0,0,0,.70)';g.shadowBlur=36;g.fillStyle='#111';g.beginPath();g.roundRect(x,y,cw,ch,rad);g.fill();g.restore();
     g.save();g.beginPath();g.roundRect(x,y,cw,ch,rad);g.clip();
     const source=crop||[0,0,img.width,img.height];const [sx,sy,sw,sh]=source,k=Math.min(cw/sw,ch/sh)*motion.zoom;

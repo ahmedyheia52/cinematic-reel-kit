@@ -13,6 +13,7 @@ from render_cache import (PROFILES,inputs,input_stamp,snapshot,chunks,concat_man
 from playwright.sync_api import sync_playwright
 from runtime_budget import Monitor
 from render_cache import prune_cache
+from typography_cache import cached_plan,save_plan
 
 def die(msg):raise SystemExit(msg)
 def flag(argv,name,default):
@@ -188,6 +189,22 @@ def final(p,j,dest,argv,profile):
            'runtime':RUNTIME,'timing':timing,'cache':cache_report})
         print("DONE",dest,"frames",N,"duration",details["format"]["duration"],"seconds",flush=True)
 
+def ensure_typography(p,j,force=False):
+    if j.get('typography',{}).get('mode')!='adaptive':return
+    root=Path(p)/'.reelkit-render-v8'
+    with project_lock(root):
+        if not force and cached_plan(p,j,KIT):return
+        before=input_stamp(p,j,KIT)
+        print('Typography: analyzing safe negative space (small scene samples)',flush=True)
+        with sync_playwright() as pw:
+            br,g=open_page(pw,p,j,'instant')
+            try:
+                # Sequential, bounded samples. No render workers or extra ML models.
+                result=g.evaluate('window.typographyPlan()')
+            finally:br.close()
+        if before!=input_stamp(p,j,KIT):raise RuntimeError('Inputs changed during typography analysis; rerun')
+        report=save_plan(p,j,KIT,result)
+        print('Typography:',sum(bool(d) for d in result),'scene zones;',sum(bool(d and d.get('review')) for d in result),'need visual attention. LOOK AT',Path(p)/'typography-layout.json',flush=True)
 def main():
     if len(sys.argv)<3:die(__doc__)
     p,c=sys.argv[1:3];p=os.path.abspath(p);argv=sys.argv[3:];j=load(p);A=j["auto"];F=A["fps"]
@@ -195,6 +212,9 @@ def main():
         def stop(*_):raise SystemExit('Render worker interrupted')
         signal.signal(signal.SIGTERM,stop)
         batch(p,j,json.loads(Path(argv[0]).read_text()));return
+    if c in ('final','preview','benchmark','check','still','transitions','typography','cover'):
+        ensure_typography(p,j,force=c=='typography')
+    if c=='typography':return
     if c in ('final','preview','benchmark'):
         profile=flag(argv,'--profile','draft' if c=='preview' else 'final')
         if profile not in PROFILES:die('Unknown profile: '+profile)

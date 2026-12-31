@@ -1,0 +1,27 @@
+# V9 — Caption direction and negative space
+
+No design questionnaire: the host chooses phrase boundaries, words of emphasis and shots from the actual reviewed transcript. The video is still 1080×1920, with original frame timing and voice. No new dependencies, GPU or generative models.
+
+## Editorial contract
+- Mark natural complete thoughts with optional beat-local absolute word indices in `captionBreaks`. Use `emphasisWords` or `focusWord` to identify truly important words; at most one accented word per caption group. Do not accent every word, a random word, or an unresolved ASR term. Standalone offline mode uses at most one matching broad-theme lexical cue per beat, not an inferred spoken stress or semantic judgment.
+- Split on punctuation already supplied, real detected silences, gaps in timed speech, and bounded reading load. Long runs are regrouped into one or two balanced lines. Words, punctuation and diacritics from the approved transcript remain exact; no automatic diacritization, quote completion or paraphrasing.
+- V9 corrected build offers four scene presets: cinematic (Cairo 700/Aref Ruqaa), editorial (Cairo 600/Cairo 900), quiet (Cairo 600/Noto Naskh, same ink), and statement (Cairo 800/Noto Kufi). The focus has independent family, weight, size, accent and motion. Latin focus falls back to Cairo; explicit brand font overrides focus family. All assets and licenses are bundled. Arabic words stay intact; mixed Arabic/Latin order follows the existing bidirectional word ordering. Fonts are loaded before measuring. Each line and the complete measured block are centered.
+- Words enter at their actual timestamps with a restrained 85–150 ms reveal depending on the scene preset; focus is larger, with optional accent and pulse. One group at a time, hold through normal speech and briefly into genuine long pauses, then leave before the next phrase. No jumping between positions within a scene.
+
+## Card geometry (corrected V9)
+Plain cards and speaker-card composites use shared destination geometry. The largest safe full-width band above or below the framed card wins, and ties choose above. Center x=540 and center y=the band midpoint (exact floating point coordinates), scale using real font metrics and clip captions/scrim to the band. A card no longer uses y=238..754 regardless of position. The `cardPlacement` option supports `top`, `middle`, `bottom`, and optional `cardY` sets the card's destination top in logical pixels. `auto.card` remains the source crop. Newly compiled card scenes alternate bottom/top unless the director specifies position. Existing cards without this setting keep original lower framing. The backing is counted as occupied; the soft shadow is not. Fixed adaptive frames allow a stable cache and retain inner video motion. Incompatible card transitions hard-cut, while safe stationary transitions and all non-card transitions keep existing behavior.
+
+## Actual composited negative space for other scenes
+Before check, preview, final, still or benchmark, the renderer samples three portrait frames per relevant scene at 270×480, plus up to two camera changes. The 54×96 analysis grid uses luminance variation, edges and temporal changes. It evaluates candidate boxes across the top, middle, bottom and horizontal offsets; considers measured text-fit and platform safe margins, and normally favors wide text. Card and caption-only geometry skip raster sampling. Face rectangles from original prepared frames are expanded and mapped through the full-footage camera. If no candidate clears detected faces, the scene switches to card. Cutout and speaker-cutout composites retain their conservative constraints. Card geometry is described separately below. A localized contrast scrim follows the active group's measured rectangle, not a permanent full-width overlay.
+ 
+This is a heuristic, not semantic object segmentation. Low-detail objects may be mistaken for empty space, a face detector may miss faces, and moving subjects can cross between sampled frames. Inspect the actual contact sheet and transitions before declaring completion. A crowded geometry should use a different camera or card; only set a manual zone after checking the actual frames. The host can edit `captionZone:{x,y,w,h}` in logical 1080×1920 coordinates and set `captionZoneLock:true` after review. Unlock for automatic recalculation. An overlap with sampled faces prevents locking. Card scenes always use actual geometry instead of a contradictory manual lock. Do not ask the user to set these.
+
+```bash
+python3 scripts/director.py PROJECT compile --plan director-plan.json --footage auto
+python3 scripts/render.py PROJECT check --motion --repair-layout --with-transitions
+# Optional explicit repeat (normally the check performs it automatically):
+python3 scripts/render.py PROJECT typography
+python3 scripts/render.py PROJECT final reel.mp4 --workers auto
+```
+
+`typography-layout.json` reports zone, detail score, raw fit, sample count, face boxes, review flag and any card downgrade. Cache revision invalidates previous V9 card plans, and subsequent cache invalidation includes project/asset/font/engine changes, no repeated analysis per rendered frame or per worker. Old manual projects are opt-in only; the cover retains the established title layout. V8.1 Instinct low-memory caps, final profile, audio and chunk reuse remain intact. Performance must be measured on the target device.
