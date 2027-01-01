@@ -7,7 +7,10 @@ export const CARD_PLACEMENTS=Object.freeze(['top','middle','bottom']);
 export const hasCard=sc=>sc.composite==='speaker_card'||(sc.footage==='card'&&!sc.composite);
 export function cardGeometry(sc={},crop=[0,60,1080,1150],top=238,bottom=1590){
  const composite=sc.composite==='speaker_card';
- const w=composite?W*.63:920;
+ // A card may be asked for at a smaller width than the default 920 (the
+ // reference edit uses a smaller rounded card under the captions).
+ const scale=Number.isFinite(sc.cardScale)?clamp(sc.cardScale,.4,1):1;
+ const w=composite?W*.63:Math.round(920*scale);
  const ratio=Number(crop?.[3])/Number(crop?.[2]);
  const h=composite?H*.29:Math.min(1000,w*(Number.isFinite(ratio)&&ratio>0?ratio:1150/1080));
  // The colored backing is part of the occupied rectangle, not blank space.

@@ -41,13 +41,15 @@ let LG=null;if(J.logo!==false&&A.logo)LG={d:await im('/logo_dark.png',{resizeHei
 const out=s=>{for(const[a,b,o]of A.segs){if(s*F<b)return(o+Math.max(0,s*F-a))/F}return A.speech/F};
 const src=t=>{const n=t*F;for(const[a,b,o]of A.segs)if(n<o+b-a)return a+Math.max(0,n-o);const e=A.segs.at(-1);return e[1]+(n-A.speech)};
 /* ---- text ---- */
-const ROLE={small:{k:400,s:100},mid:{k:900,s:165},key:{k:900,s:235},huge:{k:900,s:330},accent:{k:900,s:235,ac:1},pill:{k:900,s:145,pill:1}};
-const fnt=(k,s)=>k>700?`${KEY=='Ruqaa'?700:900} ${s}px ${KEY}, Cairo`:`${k} ${s}px Cairo`;
+const ROLE={small:{k:400,s:100},mid:{k:900,s:165,font:'Cairo'},key:{k:900,s:235},huge:{k:900,s:330},accent:{k:900,s:235,ac:1},emph_size:{k:900,s:330,font:'Cairo'},emph_font:{k:900,s:330,font:'Ruqaa'},emph_colour:{k:900,s:235,ac:1,font:'Cairo'},pill:{k:900,s:145,pill:1}};
+/* A role may name its own family (mid is Cairo, the emphasis is Ruqaa); otherwise
+   the heavy roles follow the project's key font, as upstream does. */
+const fnt=(k,s,family)=>{const f=family||(k>700?KEY:'Cairo');return k>700?`${f=='Ruqaa'?700:900} ${s}px ${f}, Cairo`:`${k} ${s}px ${f}, Cairo`};
 function parse(l,bg,sceneStart=0,sceneMotion='classic',sc={}){const r=ROLE[l.role||'key']||ROLE.key;const ws=l.t.trim().split(/\s+/).map(q=>{const i=q.lastIndexOf('@');return{t:(i<0?q:q.slice(0,i)).replaceAll('_',' '),at:i<0?null:out(+q.slice(i+1))}});let last=null;for(const w of ws){if(w.at==null)w.at=last??sceneStart;last=w.at}
- const s0=(l.s||r.s)*(r.k>700?KS:1);X.save();X.direction='rtl';X.font=fnt(r.k,s0);let s=s0;const sp=.24;let ms=ws.map(w=>X.measureText(w.t).width),tot=ms.reduce((a,b)=>a+b,0)+sp*s*(ws.length-1);const mx=l.max||920;if(tot>mx){const f=mx/tot;s*=f;ms=ms.map(m=>m*f);tot=mx}X.font=fnt(r.k,s);let up=0,dn=0;for(const w of ws){const m=X.measureText(w.t);up=Math.max(up,m.actualBoundingBoxAscent);dn=Math.max(dn,m.actualBoundingBoxDescent)}X.restore();
+ const s0=(l.s||r.s)*(r.k>700?KS:1);X.save();X.direction='rtl';X.font=fnt(r.k,s0,r.font);let s=s0;const sp=.24;let ms=ws.map(w=>X.measureText(w.t).width),tot=ms.reduce((a,b)=>a+b,0)+sp*s*(ws.length-1);const mx=l.max||920;if(tot>mx){const f=mx/tot;s*=f;ms=ms.map(m=>m*f);tot=mx}X.font=fnt(r.k,s,r.font);let up=0,dn=0;for(const w of ws){const m=X.measureText(w.t);up=Math.max(up,m.actualBoundingBoxAscent);dn=Math.max(dn,m.actualBoundingBoxDescent)}X.restore();
  if(r.pill){up+=s*.13;dn+=s*.13}
  let c,glow=null,pc=null;const dark=bg=='dark';if(r.pill){pc=l.pill||(bg=='color'?(con(P.ink,P.color)>3?P.ink:P.second&&con(P.second,P.color)>2?P.second:P.cream):[P.second,P.accent,P.light].find(c=>c&&con(c,dark?P.dark:P.cream)>(dark?1.8:1.35))||P.accentText);c=con(pc,P.ink)>con(pc,'#F8F2E6')?P.ink:'#F8F2E6'}else if(r.ac){c=bg=='color'?P.onColor||(con(P.ink,P.color)>=3?P.ink:P.light):dark?P.light:P.accentText;glow=dark?ra(P.light,.5):null}else{c=bg=='cream'?P.ink:bg=='color'?P.colorText||'#fff':'#fff';glow=dark&&r.k>700?'rgba(255,255,255,.3)':null}
- return{ws,s,ms,tot,up,dn,motion:l.motion||sceneMotion,k:r.k,rtl:J.dir?J.dir=='rtl':AR.test(l.t),c,glow,pc,slot:l.slot||'top',group:l.group||0,off:l.out!=null?out(l.out):null,strike:l.strike!=null?out(l.strike):null}}
+ return{ws,s,ms,tot,up,dn,role:l.role||'',font:r.font,motion:l.motion||sceneMotion,k:r.k,rtl:J.dir?J.dir=='rtl':AR.test(l.t),c,glow,pc,slot:l.slot||'top',group:l.group||0,off:l.out!=null?out(l.out):null,strike:l.strike!=null?out(l.strike):null}}
 /* Real ink-box stacking: lines can never touch. Returns the free band left for the prop. */
 const TOP0=SAFE?(J.source?262:238):212,GAP=26,BOT0=SAFE?1590:1800,FT=SAFE?1050:1130,FB=SAFE?1590:1760;
 /* Word order as a reader sees it, listed from the line's start edge. English words inside an Arabic line keep their own left-to-right order, and the other way round. */
@@ -107,8 +109,89 @@ function layout(sc){const L=(sc.lines||[]).map(l=>parse(l,sc.bg,sc._t??0,sc.text
   fit(B,480);y=BOT0;for(const l of[...B].reverse()){y-=l.dn;l.y=y;y-=l.up+GAP}b1=Math.min(b1,y)}
  if(combo)b1=Math.min(b1,1120);
  return{L,t1,b1,warn}}
-function drawText(g,L,t){for(const l of L){const ex=l.off!=null?io((t-l.off)/.3):0;if(ex>=1)continue;g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=fnt(l.k,l.s);const s=l.s,sg=l.rtl?-1:1,x0=540-sg*l.tot/2,O=l.o||(l.o=order(l.ws,l.rtl)),mid=[],end=[];{let x=0;for(const i of O){mid[i]=x0+sg*(x+l.ms[i]/2);x+=l.ms[i];end[i]=x;x+=s*.24}}
+function drawText(g,L,t){for(const l of L){const ex=l.off!=null?io((t-l.off)/.3):0;if(ex>=1)continue;g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=fnt(l.k,l.s,l.font);const s=l.s,sg=l.rtl?-1:1,x0=540-sg*l.tot/2,O=l.o||(l.o=order(l.ws,l.rtl)),mid=[],end=[];{let x=0;for(const i of O){mid[i]=x0+sg*(x+l.ms[i]/2);x+=l.ms[i];end[i]=x;x+=s*.24}}
  l.ws.forEach((w,i)=>{const p=out3((t-w.at+.1)/.3),m=l.ms[i];if(p>0){g.save();g.direction=AR.test(w.t)||(l.rtl&&!LAT.test(w.t))?'rtl':'ltr';g.globalAlpha=Math.min(1,p*1.3)*(1-ex);const bl=(1-p)*22+ex*18;if(bl>.4)g.filter=`blur(${bl}px)`;const big=l.k>700,sc2=big&&!l.pc?lerp(1.16,1,p):1;g.translate(mid[i],l.y+(l.pc?0:(1-p)*(big?46:26))-ex*60);g.scale(sc2,sc2);if(l.glow&&bl<=.4){g.shadowColor=l.glow;g.shadowBlur=34}g.fillStyle=l.c;g.fillText(w.t,0,0);if(l.strike!=null){const q=out5((t-l.strike)/.35),W2=m+28;g.shadowBlur=0;g.fillStyle=P.accentText;g.fillRect(l.rtl?W2/2-W2*q:-W2/2,-s*.34,W2*q,s*.085)}g.restore()}});g.restore()}}
+
+/* ---- V11.3 two-tier caption, ported from 5c66154 ----
+   A light lead tier in Cairo above one display line in Aref Ruqaa, stretched with
+   kashida to the caption band and filled with the gold ramp. Flat canvas only: it
+   reads the scene's own caption zone, so it never lands on a card or leaves the band. */
+const GOLD=[['#FBE7BC',0],['#F0C070',.34],['#D99A3C',.68],['#A96A1F',1]];
+const GOLD_DEEP=[['#C88A2E',0],['#A96A1F',.4],['#7C4A12',.72],['#4E2C08',1]];
+/* The display tier takes the reel's own accent, not a fixed gold: a light-to-deep
+   ramp built from the palette, so every video carries its own colour. */
+const mixc=(a,b,t)=>{const A=rgb(a),B=rgb(b);return `rgb(${Math.round(A[0]+(B[0]-A[0])*t)},${Math.round(A[1]+(B[1]-A[1])*t)},${Math.round(A[2]+(B[2]-A[2])*t)})`};
+function accentRamp(pal,cream){
+ if(J.displayRamp==='gold')return cream?GOLD_DEEP:GOLD;
+ const base=cream?(pal.accentText||pal.accent):(pal.light||pal.accent);
+ const deep=cream?pal.ink:'#000000';
+ return [[mixc(base,'#FFFFFF',cream?.30:.42),0],[base,.44],[mixc(base,deep,.34),.74],[mixc(base,deep,.58),1]];
+}
+function kashidaFit(g,text,font,target){
+ g.save();g.font=font;const base=g.measureText(text).width;g.restore();
+ if(!isFinite(target)||target<=base)return text;
+ const chars=[...text],gaps=[];
+ for(let i=1;i<chars.length;i++){if(/\s/.test(chars[i])||/\s/.test(chars[i-1]))continue;if(/[\u0621\u0622\u0623\u0625\u0627\u062F\u0630\u0631\u0632\u0648\u0629]/.test(chars[i-1]))continue;gaps.push(i)}
+ if(!gaps.length)return text;
+ let out=chars.slice(),rounds=0;
+ while(rounds<28){out=chars.slice();for(let r=0;r<=rounds;r++)for(const i of gaps)out.splice(i+r,'\u0640');
+  g.save();g.font=font;const w=g.measureText(out.join('')).width;g.restore();
+  if(w>=target)return out.join('');rounds++}
+ return out.join('');
+}
+const emphOf=L=>(L||[]).find(l=>String(l.role||'').startsWith('emph'));
+function drawTwoTier(g,sc,t){
+ const L=sc._l&&sc._l.L;const disp=emphOf(L);if(!disp)return;
+ const zone=sc._l.zone||{x:84,y:TOP0,w:912,h:520};
+ const lead=L.filter(l=>l!==disp);
+ const t0=Math.min(...disp.ws.map(w=>w.at)),age=Math.max(0,t-t0);
+ const settle=Math.min(1,age/.40),ease=1-(1-settle)**3,blur=(1-ease)*8;
+ const alpha=disp.off!=null?Math.max(0,1-Math.max(0,t-disp.off)/.30):1;
+ if(alpha<=0)return;
+ const txt=disp.ws.map(w=>w.t).join(' ');
+ const maxW=Math.min(zone.w,900);
+ // grow the display line until the stretched phrase fills the band, then stop
+ let fs=96,stretched=txt,guard=0;
+ const fsMax=Math.max(96,Math.min(168,Math.round(zone.h*.62)));
+ while(guard++<8){const f=`700 ${fs}px Ruqaa, Cairo`;stretched=kashidaFit(g,txt,f,maxW*.9);
+  g.save();g.font=f;const w=g.measureText(stretched).width;g.restore();
+  if(w>=maxW*.86||fs>=fsMax)break;fs=Math.round(Math.min(fsMax,fs*1.12))}
+ const font=`700 ${fs}px Ruqaa, Cairo`;
+ const leadSizes=lead.map(l=>Math.round(Math.max(36,Math.min(54,l.s*.66))));
+ const gap=Math.round(Math.max(26,fs*.22));
+ let up=fs*.80;
+ try{g.save();g.font=font;const m=g.measureText(stretched);if(isFinite(m.actualBoundingBoxAscent)&&m.actualBoundingBoxAscent>0)up=m.actualBoundingBoxAscent;g.restore()}catch(_){}
+ const stackH=Math.round(up+gap+leadSizes.reduce((a,x)=>a+Math.round(x*1.35),0));
+ // keep the whole block inside the band: shrink if it does not fit
+ let shrink=1;
+ if(stackH>zone.h*.96)shrink=Math.max(.62,(zone.h*.96)/stackH);
+ const baseY=Math.round(zone.y+zone.h-6);
+ // The lead tier reads top-down: the first line sits highest, the last one just
+ // above the display ink.
+ let leadY=baseY-Math.round(up*shrink)-gap;
+ for(let i=lead.length-1;i>=0;i--){
+  const ld=lead[i],lfs=Math.round(leadSizes[i]*shrink);
+  const ltxt=ld.ws.map(w=>w.t).join(' ');
+  const p=Math.min(1,Math.max(0,age/.22))*alpha;
+  if(p<=0)continue;
+  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';
+  g.font=`600 ${lfs}px Cairo, Naskh`;
+  g.globalAlpha=p;g.fillStyle=sc.bg==='cream'?'rgba(30,22,14,.9)':'rgba(255,255,255,.95)';
+  if(blur>3.4)g.filter=`blur(${Math.max(0,blur-3)}px)`;
+  g.fillText(ltxt,540,leadY);g.restore();
+  leadY-=Math.round(lfs*1.35);
+ }
+ g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';
+ g.font=`700 ${Math.round(fs*shrink)}px Ruqaa, Cairo`;
+ if(blur>.4)g.filter=`blur(${blur}px)`;
+ g.globalAlpha=alpha*ease;
+ const grad=g.createLinearGradient(0,baseY-fs*shrink,0,baseY+fs*shrink*.14);
+ const ramp=accentRamp(P,sc.bg==='cream');for(const [c,o] of ramp)grad.addColorStop(o,c);
+ g.shadowColor=sc.bg==='cream'?'rgba(90,54,10,.35)':'rgba(246,196,116,.55)';
+ g.shadowBlur=sc.bg==='cream'?16:32;
+ g.translate(540,baseY);g.scale(1.05-0.05*ease,1.05-0.05*ease);
+ g.fillStyle=grad;g.fillText(stretched,0,0);g.restore();
+}
 /* ---- backgrounds ---- */
 const noise=[0,1,2,3].map(index=>{const n=mk(540,960),q=n.getContext('2d'),d=q.createImageData(540,960);let seed=7919+index*1777;for(let i=0;i<d.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0);return n}),BG=new RenderLRU(MEMORY.backgrounds,releaseCanvas);
 function bg(g,m,p=P){const cache=m+':'+p[m]+':'+p.accent+':'+p.light;if(!BG.has(cache)){const b=layer(W,H),q=b.getContext('2d');q.fillStyle=p[m];q.fillRect(0,0,W,H);const r=q.createRadialGradient(540,m=='dark'?1050:820,80,540,960,1250);if(m=='dark'){r.addColorStop(0,ra(p.accent,.36));r.addColorStop(.5,ra(p.accent,.13));r.addColorStop(1,'rgba(0,0,0,.6)')}else{r.addColorStop(0,m=='color'?ra(p.light,.28):'rgba(255,255,255,.35)');r.addColorStop(.55,'rgba(255,255,255,0)');r.addColorStop(1,m=='color'?'rgba(0,0,0,.28)':'rgba(120,95,50,.28)')}q.fillStyle=r;q.fillRect(0,0,W,H);BG.set(cache,b)}g.drawImage(BG.get(cache),0,0,W,H)}
@@ -240,7 +323,7 @@ function scene(g,i,t,visualOnly=false,footageTime=t){
 }
 function overlay(g,s,t){if(s.outro)return;g.save();
  const right=J.logoCorner=='right',ly=SAFE?84:62;if(LG&&J.cornerLogo!==false){const l=s.bg=='cream'?LG.l:s.bg=='color'?LG.c:LG.d,h0=J.logoH||124,k=Math.min(h0/l.height,300/l.width),w=k*l.width,h=k*l.height;g.imageSmoothingQuality='high';g.drawImage(l,right?W-58-w:58,ly+(h0-h)/2,w,h)}
- if(J.source){g.direction='ltr';g.font='600 26px Cairo';g.fillStyle=s.bg=='cream'||(s.bg=='color'&&P.colorText==P.ink)?'rgba(11,10,8,.7)':'rgba(255,255,255,.78)';if(SAFE){g.textAlign=right?'right':'left';if(s.bg=='dark'){g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8}g.fillText(J.source,right?W-62:62,LG?ly+(J.logoH||124)+40:ly+40);g.shadowBlur=0}else{g.textAlign='center';g.fillText(J.source,540,1880)}}drawText(g,s._l.L,t);g.restore()}
+ if(J.source){g.direction='ltr';g.font='600 26px Cairo';g.fillStyle=s.bg=='cream'||(s.bg=='color'&&P.colorText==P.ink)?'rgba(11,10,8,.7)':'rgba(255,255,255,.78)';if(SAFE){g.textAlign=right?'right':'left';if(s.bg=='dark'){g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8}g.fillText(J.source,right?W-62:62,LG?ly+(J.logoH||124)+40:ly+40);g.shadowBlur=0}else{g.textAlign='center';g.fillText(J.source,540,1880)}}if(emphOf(s._l&&s._l.L))drawTwoTier(g,s,t);else drawText(g,s._l.L,t);g.restore()}
 let a1,b1,ag,bgx,mx,mg;
 const PRE=.16,POST=.26;
 function transitionBuffers(legacy){

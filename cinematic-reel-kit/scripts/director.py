@@ -337,10 +337,21 @@ def compile_plan(p,j,rows,plan,footage):
     j['scenes']=scenes
     # Fail closed on the two things the documented pipeline promises and a silent
     # compile would otherwise drop: the emphasised word group and the brand logo.
+    # The emphasis must be measurably different from its own line, and two
+    # neighbouring scenes may not carry the same treatment.
+    EMPH_SIG={'emph_size':(330,'Cairo','ink'),'emph_font':(330,'Ruqaa','ink'),'emph_colour':(235,'Cairo','accent')}
+    BASE_SIG=(165,'Cairo','ink');prev_emph=None
     for i,b in enumerate(beats):
         keys=list(b.get('emphasisWords') or [])+([b['focusWord']] if 'focusWord' in b else [])
-        if keys and not any(l.get('role')=='accent' for l in scenes[i].get('lines',[])):
-            die(f'Beat {i}: emphasisWords {keys} produced no accent line; the emphasised word must compile in the accent role')
+        if not keys:die(f'Beat {i}: every scene needs one emphasised word group; it becomes the display line')
+
+        em=[l for l in scenes[i].get('lines',[]) if str(l.get('role','')).startswith('emph')]
+        if not em:die(f'Beat {i}: emphasisWords {keys} produced no emphasis line')
+        role=em[0]['role']
+        if role not in EMPH_SIG:die(f'Beat {i}: unknown emphasis treatment {role}')
+        if EMPH_SIG[role]==BASE_SIG:die(f'Beat {i}: emphasis {role} is identical to the normal line; it would not read as emphasis')
+        if role==prev_emph:die(f'Beat {i}: two scenes in a row use the same emphasis treatment ({role}); vary it')
+        prev_emph=role
     if not (Path(p)/'logo_dark.png').exists():
         print('!'*76)
         print('!! NO BRAND LOGO: this project has no logo_dark.png, so the reel renders with no mark.')

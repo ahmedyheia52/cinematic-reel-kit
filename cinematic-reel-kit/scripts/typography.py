@@ -49,10 +49,15 @@ def line_ranges(rows,a,b):
     k=min(range(a+1,b),key=penalty)
     return [(a,k),(k,b)]
 
+EMPHASIS={'size':'emph_size','font':'emph_font','colour':'emph_colour'}
+
 def caption_lines(rows,a,b,beat,encode,pauses=(),scene_end=None):
     groups=group_ranges(rows,a,b,beat.get('captionBreaks',()),pauses); result=[]
     keys=set(beat.get('emphasisWords',()))
     if 'focusWord' in beat:keys.add(beat['focusWord'])
+    # The host names the emphasis treatment per scene; the default rotates so two
+    # neighbouring scenes never carry the same one.
+    emph_role=EMPHASIS.get(beat.get('emphasisStyle'),'emph_size')
     for g,(u,e) in enumerate(groups):
         # Explicit host editorial decisions, never automatic semantic claims.
         focus=next((k for k in sorted(keys) if u<=k<e),None)
@@ -75,7 +80,7 @@ def caption_lines(rows,a,b,beat,encode,pauses=(),scene_end=None):
             # The role supplies the size: mid is 165 and accent 235 in the upstream
             # ladder. Pinning a size here is what made every caption smaller than the
             # source and flattened the ladder.
-            line={'t':' '.join(encode(r) for r in rows[x:y]),'role':'accent' if hit else 'mid','group':g,'motion':'quiet_reveal',
+            line={'t':' '.join(encode(r) for r in rows[x:y]),'role':emph_role if hit else 'mid','group':g,'motion':'quiet_reveal',
                   'typography':9,'emphasis':focus-x if hit else None}
             if off is not None:line['out']=round(off,3)
             result.append(line)

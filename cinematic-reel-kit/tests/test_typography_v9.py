@@ -25,7 +25,7 @@ class Typography(unittest.TestCase):
     def test_emphasis_compiles_in_the_accent_role(self):
         r=rows('نستطيع أن نحافظ على الكلام كاملا دون تغيير')
         L=caption_lines(r,0,len(r),{'emphasisWords':[3]},encode)
-        acc=[l for l in L if l['role']=='accent']
+        acc=[l for l in L if l['role'].startswith('emph')]
         self.assertEqual(len(acc),1)
         self.assertTrue(any(w.split('@')[0].replace('＿','_')==r[3]['word'] for w in acc[0]['t'].split()))
         self.assertNotIn('s',acc[0])
