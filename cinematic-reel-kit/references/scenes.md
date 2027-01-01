@@ -10,7 +10,7 @@ A scene is one entry in `project.json` `scenes`. The Director writes it; hand-ed
 - `composite`: `speaker_card` or `speaker_cutout` over authorized B-roll. A composite needs one background and the speaker, nothing else.
 - `broll`: an authorized local B-roll asset prepared with `scripts/broll.py`.
 - `overlay`: a procedural overlay from the engine's overlay list.
-- `visualStyle`: `cinematic_3d` (footage-driven, kept for compatibility), `editorial_motion`, `infographic_motion`, `speaker_focus`, `hybrid`, `editorial_portrait`.
+- `visualStyle`: `footage` (plain footage, no editorial layer), `editorial_motion`, `infographic_motion`, `speaker_focus`, `hybrid`, `editorial_portrait`.
 - `typographyStyle`: `cinematic`, `editorial`, `quiet`, `statement`. Size, weight and family come from the source's role ladder; the style chooses the motion preset.
 - `textMotion`, `transition`, `speakerShot`, `cardPlacement`, `cardY`.
 - `infographic` plus `composition`: a flat composition, below.

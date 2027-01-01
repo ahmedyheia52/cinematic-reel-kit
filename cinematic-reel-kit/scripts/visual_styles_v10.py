@@ -8,7 +8,7 @@ a host Director selects it explicitly for a beat that uses footage `cutout`."""
 from __future__ import annotations
 import re
 
-STYLES={'cinematic_3d','editorial_motion','editorial_portrait','infographic_motion','speaker_focus','hybrid'}
+STYLES={'footage','editorial_motion','editorial_portrait','infographic_motion','speaker_focus','hybrid'}
 # Styles printed on the light page rather than the dark one.
 PAGE_STYLES={'editorial_motion','editorial_portrait','infographic_motion'}
 # Styles that cannot exist without the prepared cutout masks from prep_footage.
@@ -33,7 +33,7 @@ SIGNALS={
  'editorial_motion':('سنة سنين سنوات تاريخ قبل بعد قصة حكاية مثال يعني تخيل اسأل سؤال حقيقة رقم ترتيب مرحلة','year years history before after story example imagine question fact number order stage'),
  'infographic_motion':('نسبة عدد أرقام رقم قياس مقارنة أكثر أقل ضعف نصف أول ثاني ثالث خطوات مراحل مستوى','percent number figures measure compare more less double half first second third steps stages level'),
  'speaker_focus':('أنا أنت احنا نحن انتوا اسمع اسأل أقول أقولك رأيي ركز بص لي شخصيا','i you we listen ask tell focus look personally'),
- 'cinematic_3d':('عالم بحر جبل طريق نور ظلام باب شجرة بذرة مطر سفينة كهف فضاء','world sea mountain path light darkness door tree seed rain boat cave space'),
+ 'footage':('عالم بحر جبل طريق نور ظلام باب شجرة بذرة مطر سفينة كهف فضاء','world sea mountain path light darkness door tree seed rain boat cave space'),
 }
 
 def _norm(s):
@@ -50,11 +50,11 @@ def classify_style(text, mood='neutral', pacing=None, purpose='narrative', index
     if mood in ('story','reflection','emphasis','tension'): scores['editorial_motion']+=1
     if purpose in ('explanation','comparison','sequence','statistics'): scores['infographic_motion']+=3
     if purpose in ('direct_address','testimony','personal'): scores['speaker_focus']+=3
-    if mood in ('prayer','hope') and scores['cinematic_3d']: scores['cinematic_3d']+=1
+    if mood in ('prayer','hope') and scores['footage']: scores['footage']+=1
     # Keep an anchor style when evidence is weak; avoid forced editorial default.
     ranked=sorted(scores.items(),key=lambda x:(-x[1],x[0]))
     best,score=ranked[0]
-    if score<2: best='speaker_focus' if purpose=='direct_address' else 'cinematic_3d'
+    if score<2: best='speaker_focus' if purpose=='direct_address' else 'footage'
     # Hybrid only when two distinct styles have meaningful evidence.
     second=next((k for k,v in ranked if k!=best and v>=2),None)
     if second and score>=3 and abs(score-scores[second])<=1: best='hybrid'

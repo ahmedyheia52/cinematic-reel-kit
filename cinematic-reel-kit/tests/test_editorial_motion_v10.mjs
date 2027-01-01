@@ -22,7 +22,7 @@ test('editorial motion draws measured circular editorial graphics',()=>{
   assert.ok(calls.includes('arc'));assert.ok(calls.includes('line'));
 });
 test('cinematic scenes remain visually untouched by editorial layer',()=>{
-  assert.equal(draw('cinematic_3d').length,0);
+  assert.equal(draw('footage').length,0);
 });
 test('infographic, speaker focus and hybrid draw without browser-specific APIs',()=>{
   for(const visualStyle of ['infographic_motion','speaker_focus','hybrid'])assert.ok(draw(visualStyle).length>0);

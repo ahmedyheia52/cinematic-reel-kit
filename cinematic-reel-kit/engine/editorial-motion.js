@@ -6,7 +6,7 @@ function line(g,x1,y1,x2,y2,color=RED,w=2,a=1){g.save();g.globalAlpha=a;g.stroke
 function circle(g,x,y,r,color=RED,w=3,a=1,fill=false){g.save();g.globalAlpha=a;g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.arc(x,y,r,0,Math.PI*2);if(fill){g.fillStyle=color;g.fill()}else g.stroke();g.restore()}
 function ruler(g,x,y,width,t,color=INK){line(g,x,y,x+width,y,color,2,.75);for(let i=0;i<=40;i++){let xx=x+width*i/40,h=i%5===0?24:10;line(g,xx,y-h/2,xx,y+h/2,i%5===0?RED:color,i%5===0?2:1,.6)}let p=ease(t)*width;circle(g,x+p,y,12,RED,2,1,true);line(g,x+p,y+12,x+p,y+38,RED,2,.9)}
 function dots(g,t){for(let i=0;i<34;i++){let x=65+(i*137)%950,y=260+((i*83)%1350),phase=(t*1.1+i*.37)%1,r=2+4*phase;circle(g,x,y,r,i%3?RED:CREAM,1,.12+.5*phase,true)}}
-function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const AC=(pal&&pal.accent)||RED,CREAM_=(pal&&pal.cream)||CREAM,INK_=(pal&&pal.ink)||INK;if(!['editorial_motion','infographic_motion','speaker_focus','hybrid'].includes(kind))return;
+function editorial(g,s,t,u,pal){const kind=s.visualStyle||'footage';const AC=(pal&&pal.accent)||RED,CREAM_=(pal&&pal.cream)||CREAM,INK_=(pal&&pal.ink)||INK;if(!['editorial_motion','infographic_motion','speaker_focus','hybrid'].includes(kind))return;
  const p=clamp(u/Math.max(.8,(s._e-s._t)),0,1),enter=ease(p/.22),exit=1-ease((p-.84)/.16);g.save();g.globalAlpha=clamp(enter*exit);
  // fine editorial frame and moving registration marks
  line(g,58,172,1022,172,kind==='infographic_motion'?INK:RED,2,.55);line(g,58,1748,1022,1748,INK,1,.28);

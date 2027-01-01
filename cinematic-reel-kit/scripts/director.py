@@ -365,7 +365,7 @@ def audit(p,j,rows):
             if not mode and bg_count+bool(s.get('footage'))>1:issues.append(f'Scene {i+1}: invalid layer count')
             if s.get('broll') and s['broll'] not in available:issues.append(f'Scene {i+1}: missing B-roll')
             if s.get('overlay') and s['overlay'] not in OVERLAYS:issues.append(f'Scene {i+1}: unknown overlay')
-            style=s.get('visualStyle','cinematic_3d')
+            style=s.get('visualStyle','footage')
             if not validate_style(style):issues.append(f'Scene {i+1}: unknown visual style {style}')
             elif style in CUTOUT_STYLES and s.get('footage')!='cutout':issues.append(f'Scene {i+1}: {style} needs the prepared cutout, not {s.get("footage") or "another source"}')
             else:r['visual_styles'][style]=r['visual_styles'].get(style,0)+1

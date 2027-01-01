@@ -4,7 +4,7 @@ V10 adds a style vocabulary to the existing official Director and renderer. It i
 
 ## Styles
 
-- `cinematic_3d`: inherited cinematic world/prop language.
+- `cinematic_3d`: inherited cinematic world/prop language. **Removed in V11**: the style is now called `footage` and the old name is rejected as unknown.
 - `editorial_motion`: cream/red/burgundy editorial compositions, circular portrait framing, kinetic typography support, rules, dots, linework and measured camera accents.
 - `infographic_motion`: data, comparison, sequence, ruler, wave and diagram-led visual explanation.
 - `speaker_focus`: source-video-led framing; existing full/card/cutout safety checks still apply.
