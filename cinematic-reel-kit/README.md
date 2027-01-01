@@ -1,5 +1,32 @@
-# Cinematic Reel Kit — V10.2
-**V10.2: the editorial portrait style.** Full repository archive, based on the corrected V9 build and the V10 multi-style Director; V9.1 remains the inherited pipeline and V9.2 the policy gate.
+# Cinematic Reel Kit — V11
+**V11: the flat kit.** Same pipeline, same Director entry, same render entry; no 3D anywhere, and captions drawn exactly as the upstream source draws them.
+
+## V11: what this version is
+
+Two changes, nothing else moved.
+
+**Captions follow the source.** The role ladder, sizes, weights, colours, entrance, exit and the layout band are the upstream engine's, verbatim: `small` 400/100, `mid` 900/165, `key` 900/235, `huge` 900/330, `accent` 900/235 accent ink, `pill` 900/145 pill ink, the Aref Ruqaa key font with Cairo for everything else, the source's own ink rule per page, and its fade-and-blur word entrance. The two-tier display caption, the kashida stretch, the gold gradient, the chin placement, the lead tier, the per-word pixel ink, the one-ink-per-line override and the caption scrims are gone.
+
+**There is no 3D path.** `engine/props.js`, `engine/core3d.js`, the three.js vendor tree, the world engine and the prop tools are deleted, not disabled. The pure maths helpers now live in `engine/editing/geometry.js` with no three import. The Director rejects a beat that asks for a 3D prop.
+
+Three flat composition types replace what the props did, and they are library types any clip can select:
+
+| type | takes | draws |
+| --- | --- | --- |
+| `timeline` | `groups: [{label,count},{label,count}]`, `cue` | two runs of marks on one baseline with a seam between them that opens on cue |
+| `repeat` | `phrase` (optional), `qualifier`, `cue` | a phrase once on a plate, one bracket closing it, the qualifier beneath |
+| `count` | `count`, `label`, `attribution`, `cue` | marks counted onto a baseline, a brace carrying the number, the source plate beneath |
+
+They sit beside `ruler`, `multiply`, `months` and `referent` and are chosen the same way:
+
+```json
+{"start":17,"end":27,"visualStyle":"infographic_motion","infographic":"timeline",
+ "composition":{"groups":[{"label":"جمادى الآخرة","count":30},{"label":"رجب","count":30}],"cue":2.2}}
+```
+
+The Director validates each type's data at compile time. Nothing in the compositions names a particular clip's words; the scene supplies them.
+
+Unchanged: `director.py analyze|compile|audit`, `render.py` and its checkpointing, `project.json` shape apart from the optional `composition` object, the portrait and cutout work, the palette sampling, the policy gate (revision `v11-flat-typography-1`).
 
 ## V10.2: `editorial_portrait`
 
@@ -8,7 +35,7 @@ A sixth visual style for the existing Director and renderer, reproducing the cir
 - the speaker's **real prepared cutout** (`prep_footage.py --cutout --color --clean`) is masked into a **filled accent disc**: the head sits inside the circle while the shoulders and chest stay outside it, drawn over and below the disc, as in the reference — not a full-body cut, and not a circle drawn beside the speaker;
 - **measured ticks** sit on that disc's own circumference: 72 of them, one every 5°, every sixth major, two fixed lengths;
 - the portrait stays in **colour** unless the edit asks for monochrome (`portraitMono`), and `compile` refuses the style on a luminance-only cutout;
-- the **caption** is two tiers: a thin lead-in line above one large accent sentence;
+- the **caption** is two tiers: a thin lead-in line above one large accent sentence. **Superseded in V11**, where captions follow the upstream source exactly; the portrait style keeps its disc, ticks and colour treatment.
 - **every colour comes from the palette** (the reel's palette, or one sampled from the video itself with `scripts/palette_from_video.py`). There is no fixed accent colour in the style's code;
 - **no empty shape**: no free-floating circle, rectangle, arc, dot or ruler, no top rail, no ghost word behind the speaker.
 

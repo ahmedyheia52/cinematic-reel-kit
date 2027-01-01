@@ -115,7 +115,7 @@ Run:
 python3 scripts/director.py "$PROJECT" analyze
 ```
 
-Read the complete `analysis.json`, timed exact words, speech pauses, uncertainty, source visual evidence, available 3D worlds, B-roll catalog and the entire talk's narrative. You are the director: create a coherent meaning-led visual arc, not a literal keyword slideshow and not a random prop per sentence.
+Read the complete `analysis.json`, timed exact words, speech pauses, uncertainty, source visual evidence, available flat compositions, the B-roll catalog and the entire talk's narrative. You are the director: create a coherent meaning-led visual arc, not a literal keyword slideshow and not a random composition per sentence.
 
 Write the official indexed `director-plan.json` using the real schema in `references/directing.md` / `director-v6.md`. Use contiguous zero-based word ranges and the official visual/camera/cut/transition/motion fields. Use semantic `captionBreaks`, `emphasisWords` and `focusWord` only when justified. Do not put replacement text, guessed times, handmade subtitle lines or audio into the plan.
 
@@ -123,7 +123,7 @@ Choose autonomously:
 
 - clean opening and narrative progression;
 - speaker/card/full/cutout treatment according to actual evidence;
-- meaningful, restrained 3D/world choices and camera movement;
+- meaningful, restrained composition choices and camera movement;
 - cuts and transitions that follow the thought, not effects on every beat;
 - Arabic typography hierarchy, safe negative space and legibility;
 - card placement/typography presets using the official V9 engine;

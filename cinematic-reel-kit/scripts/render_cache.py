@@ -29,8 +29,16 @@ def input_stamp(p,j,kit):
     a,e=input_paths(p,j,kit)
     files=[*a,*e,Path(p)/'project.json']
     def stamp(f):
+        # Small inputs are identified by their bytes: a coarse or virtual
+        # filesystem can report the same timestamps for a rewritten file.
         try:
-            s=f.stat();return [s.st_size,s.st_mtime_ns,s.st_ctime_ns,s.st_ino]
+            s=f.stat()
+            if s.st_size<=2_000_000:
+                h=hashlib.sha256()
+                with open(f,'rb') as fh:
+                    for block in iter(lambda:fh.read(1<<20),b''):h.update(block)
+                return [s.st_size,h.hexdigest()]
+            return [s.st_size,s.st_mtime_ns,s.st_ctime_ns,s.st_ino]
         except FileNotFoundError:return None
     return digest([(str(f),stamp(f)) for f in sorted(set(files))])
 def inputs(p,j,kit):
