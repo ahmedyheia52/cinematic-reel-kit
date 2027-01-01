@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from render_cache import atomic_json, digest
 
-REVISION='v9.2-repository-policy-1'
+REVISION='v10-multi-style-direction-1'
 class PipelineError(RuntimeError):pass
 
 def require_policy(p):
@@ -116,6 +116,7 @@ def _compare_project(base,current):
 def write_director_proof(p,j,plan_path):
     p=Path(p);root=kit_root();policy=require_policy(p);audit=read(p/'director-audit.json')
     if audit.get('issues'):raise PipelineError('Director audit failed; no proof written.')
+    if 'visualDirection' in j and j.get('visualDirection',{}).get('version')!=10:raise PipelineError('V10 visual direction metadata missing/invalid; recompile.')
     if j.get('typography')!={'version':9,'mode':'adaptive'}:raise PipelineError('Director did not activate V9 adaptive typography.')
     status=_manual_status(p)
     proof={'version':1,'revision':REVISION,'compiler_sha256':sha(root/'scripts/director.py'),
@@ -128,7 +129,7 @@ def write_director_proof(p,j,plan_path):
     atomic_json(p/'director-proof.json',proof)
     record(p,'director_compile',proof_sha256=sha(p/'director-proof.json'),words_sha256=proof['words_sha256'],
            plan_sha256=proof['plan_sha256'],scene_count=len(j.get('scenes',[])),typography=j['typography'],
-           transcript_source=proof['transcript_source'])
+           transcript_source=proof['transcript_source'],visual_styles=audit.get('visual_styles',{}))
     return proof
 
 def validate_director(p,j):
@@ -146,6 +147,7 @@ def validate_director(p,j):
         if not path.is_file() or sha(path)!=proof.get(k):raise PipelineError(f'{name} missing or changed after Director compilation; recompile.')
     if digest(proof.get('project_baseline',{}))!=proof.get('project_sha256'):raise PipelineError('Director proof baseline is corrupt.')
     audit=read(p/'director-audit.json')
+    if j.get('visualDirection',{}).get('version',0)>=10 and (audit.get('visual_direction_version')!=10 or audit.get('style_audit')!='passed'):raise PipelineError('V10 visual-style Director audit missing or failed; recompile.')
     if audit.get('issues') or not audit.get('full_source'):raise PipelineError('Director audit does not prove full speech coverage.')
     status_path=p/'transcription_status.json'
     expected=proof.get('transcription_status_sha256')
@@ -173,7 +175,7 @@ def write_report(p,stages=None):
             if line.strip():events.append(json.loads(line))
     except FileNotFoundError:pass
     artifacts={}
-    for name in ('policy-read.json','policy-source.json','words.json','transcription_status.json','director-plan-used.json','director-proof.json','director-audit.json','typography-layout.json','qc-layout.json','render-report.json','reel.mp4','cover.jpg'):
+    for name in ('policy-read.json','policy-source.json','words.json','transcription_status.json','director-plan-used.json','director-decisions.json','director-proof.json','director-audit.json','typography-layout.json','qc-layout.json','render-report.json','reel.mp4','cover.jpg'):
         f=p/name
         if f.is_file():artifacts[name]={'sha256':sha(f),'bytes':f.stat().st_size}
     status=read(p/'transcription_status.json') if (p/'transcription_status.json').is_file() else {}

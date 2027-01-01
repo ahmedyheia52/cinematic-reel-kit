@@ -11,6 +11,7 @@ from pathlib import Path
 from common import KIT,load,save
 from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, safe_mode, LAYOUTS,OVERLAYS,SPEAKER_SHOTS,NEW_CUTS,NEW_SHOTS,NEW_TEXT)
 from broll import load_catalog
+from visual_styles_v10 import classify_style,validate_style,STYLES
 
 CARD_PLACEMENTS=('top','middle','bottom')
 TYPOGRAPHY_STYLES=('cinematic','editorial','quiet','statement')
@@ -189,6 +190,7 @@ def check_plan(plan,rows,catalog,broll=None):
         if 'cardPlacement' in b and b['cardPlacement'] not in CARD_PLACEMENTS:die(f'Beat {i}: invalid cardPlacement')
         if 'cardY' in b and (type(b['cardY']) not in (int,float) or not math.isfinite(b['cardY']) or not 0<=b['cardY']<=1920):die(f'Beat {i}: invalid cardY')
         if 'typographyStyle' in b and b['typographyStyle'] not in TYPOGRAPHY_STYLES:die(f'Beat {i}: invalid typographyStyle')
+        if 'visualStyle' in b and not validate_style(b['visualStyle']):die(f'Beat {i}: invalid visualStyle')
         if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
         if b.get('prop'):b['prop']=WORLD_ALIASES.get(b['prop'],b['prop'])
         if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
@@ -222,7 +224,7 @@ def compile_plan(p,j,rows,plan,footage):
     evidence=visual_evidence(p,j) if v6 else {}
     if v6:write(p/'visual-evidence.json',evidence)
     beats=check_plan(plan,rows,props_catalog(),broll);scenes=[];decisions=[];pauses=audio_stats(p).get('pauses',[])
-    previous=None;card_count=0
+    previous=None;card_count=0;previous_style=None;style_decisions=[]
     for i,b in enumerate(beats):
         a,e=b['start'],b['end'];at=0 if i==0 else max(rows[a-1]['at']+.035,rows[a]['at']-.07)
         next_t=(max(rows[e-1]['at']+.035,rows[e]['at']-.07) if e<len(rows) else A['speech']/F+A.get('tail',0))
@@ -245,7 +247,13 @@ def compile_plan(p,j,rows,plan,footage):
             if mood=='hope' and prop and previous and previous.get('prop')!=prop:transition='light_reveal'
             elif mood in ('prayer','reflection') and prop and previous and previous.get('prop'):transition='soft_dissolve'
             else:transition='hard_cut'
-        s={'at':round(at,3),'bg':'dark','transition':{'type':transition},'lines':captions(rows,a,e,b,pauses,next_t),
+        style_info=classify_style(' '.join(r['word'] for r in rows[a:e]),mood,b.get('pacing'),b.get('purpose','narrative'),i,previous_style)
+        visual_style=b.get('visualStyle') or style_info['style']
+        if not validate_style(visual_style):die(f'Beat {i}: unsupported visualStyle {visual_style}')
+        if b.get('visualStyle'):style_info={**style_info,'reason':'explicit host semantic Director selection; '+style_info['reason']}
+        previous_style=visual_style
+        s={'at':round(at,3),'bg':'cream' if visual_style in ('editorial_motion','infographic_motion') else 'dark','transition':{'type':transition},'lines':captions(rows,a,e,b,pauses,next_t),
+           'visualStyle':visual_style,
            'textMotion':b.get('textMotion','fade' if mood in ('prayer','reflection') else 'focus_in')}
         # Host can author a different style for a beat. Otherwise vary the voice
         # deterministically, maintaining one visual style throughout each scene.
@@ -280,7 +288,7 @@ def compile_plan(p,j,rows,plan,footage):
             s['composite']=composite
 
         elif not prop and not source:s['textMotion']='fade'
-        scenes.append(s);decisions.append({'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing')});previous=s
+        scenes.append(s);decision={'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing'),'visualStyle':visual_style,'styleReason':style_info['reason'],'styleScores':style_info['scores']};decisions.append(decision);style_decisions.append({'scene':i+1,'style':visual_style,'reason':style_info['reason'],'scores':style_info['scores']});previous=s
     if not j.get('palette'):
         j['palette']=PALETTES.get(plan.get('palette'),PALETTES['faith']);j['paletteMode']='auto_scene'
     else:j.setdefault('paletteMode','brand')
@@ -290,7 +298,7 @@ def compile_plan(p,j,rows,plan,footage):
     for s in scenes:
         if 'grade' in s:last_grade=s['grade']
         else:s['grade']=last_grade
-    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
+    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['visualDirection']={'version':10,'styles':sorted(STYLES),'decisions':style_decisions,'selection':'semantic_signals_plus_host_plan'};j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
     j['typography']={'version':9,'mode':'adaptive'}
     j['scenes']=scenes
     if v6:
@@ -317,6 +325,7 @@ def audit(p,j,rows):
     if A['segs']!=[[0,A['speech'],0]]:issues.append('Source edit list is not full-length')
     if abs(A['speech']-A['frames'])>2:issues.append('Source video/voice duration discrepancy exceeds two frames')
     if any(x['at']>=y['at'] for x,y in zip(sc,sc[1:])):issues.append('Non-increasing scene starts')
+    r={'mode':j.get('editing',{}).get('mode'),'scenes':len(sc),'words':len(expected),'caption_words':len(actual),'full_source':A['segs']==[[0,A['speech'],0]],'visual_styles':{},'issues':issues}
     if j.get('editing',{}).get('version',0)>=6:
         available=load_catalog(p)
         for i,s in enumerate(sc):
@@ -325,7 +334,10 @@ def audit(p,j,rows):
             if not mode and bg_count+bool(s.get('footage'))>1:issues.append(f'Scene {i+1}: invalid layer count')
             if s.get('broll') and s['broll'] not in available:issues.append(f'Scene {i+1}: missing B-roll')
             if s.get('overlay') and s['overlay'] not in OVERLAYS:issues.append(f'Scene {i+1}: unknown overlay')
-    r={'mode':j.get('editing',{}).get('mode'),'scenes':len(sc),'words':len(expected),'caption_words':len(actual),'full_source':A['segs']==[[0,A['speech'],0]],'issues':issues}
+            style=s.get('visualStyle','cinematic_3d')
+            if not validate_style(style):issues.append(f'Scene {i+1}: unknown visual style {style}')
+            else:r['visual_styles'][style]=r['visual_styles'].get(style,0)+1
+    r.update({'visual_direction_version':10,'style_audit':'passed' if not issues else 'failed'})
     write(p/'director-audit.json',r);print(json.dumps(r,ensure_ascii=False));return not issues
 def main():
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('project');a.add_argument('command',choices=['analyze','compile','audit']);a.add_argument('--plan');a.add_argument('--footage',choices=['auto','card','full','cutout'],default='auto');a=a.parse_args()

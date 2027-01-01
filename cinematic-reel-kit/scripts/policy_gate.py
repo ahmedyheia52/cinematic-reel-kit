@@ -8,8 +8,8 @@ import argparse, hashlib, json, os, sys, tempfile, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-POLICY_VERSION='V9.2'
-POLICY_REVISION='v9.2-repository-policy-1'
+POLICY_VERSION='V10'
+POLICY_REVISION='v10-multi-style-direction-1'
 CONFIRMATION='I_READ_THE_CURRENT_REEL_POLICY'
 ACK_NAME='policy-read.json'
 SOURCE_BIND_NAME='policy-source.json'
@@ -19,7 +19,7 @@ REQUIRED=(
     'references/pipeline-v91.md','references/directing.md',
     'references/director-v6.md','references/typography-v9.md',
     'references/worlds-v7.md','references/instinct-v81.md',
-    'references/render-v8.md',
+    'references/render-v8.md','references/visual-direction-v10.md',
 )
 class PolicyError(RuntimeError): pass
 

@@ -8,10 +8,10 @@ export function validZone(z,top=238,bottom=1590){
 // These presets change font family, weight, spacing, hierarchy and animation,
 // not the transcript. Arabic display families are selected only for words with Arabic letters.
 export const TYPOGRAPHY_STYLES=Object.freeze({
- cinematic:{body:700,focusFont:'Ruqaa',focus:700,scale:1.30,wordGap:.23,lineGap:28,accent:true,reveal:.105,pulse:.028},
- editorial:{body:600,focusFont:'Cairo',focus:900,scale:1.20,wordGap:.26,lineGap:34,accent:true,reveal:.105,pulse:.012},
- quiet:{body:600,focusFont:'Naskh',focus:700,scale:1.22,wordGap:.24,lineGap:32,accent:false,reveal:.15,pulse:0},
- statement:{body:800,focusFont:'Kufi',focus:700,scale:1.40,wordGap:.20,lineGap:24,accent:true,reveal:.085,pulse:.035}
+ cinematic:{body:700,focusFont:'Ruqaa',focus:700,scale:1.34,wordGap:.23,lineGap:28,accent:true,reveal:.105,pulse:.028},
+ editorial:{body:600,focusFont:'Kufi',focus:700,scale:1.26,wordGap:.26,lineGap:34,accent:true,reveal:.095,pulse:.014},
+ quiet:{body:600,focusFont:'Naskh',focus:700,scale:1.24,wordGap:.24,lineGap:32,accent:false,reveal:.15,pulse:0},
+ statement:{body:800,focusFont:'Kufi',focus:700,scale:1.48,wordGap:.20,lineGap:24,accent:true,reveal:.075,pulse:.035}
 });
 const styleNames=Object.keys(TYPOGRAPHY_STYLES);
 export function typographyPreset(name,index=0){

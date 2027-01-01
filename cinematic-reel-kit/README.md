@@ -124,3 +124,11 @@ The JS test records the actual plain/composite card drawing commands and checks 
 - For safety we only change incompatible card-boundary visual transitions, as described above. All speech and timing remain intact.
 - No new model, GPU or network font download. Both Noto fonts are local OFL assets. See `licenses/`.
 - The browser available in this build environment cannot launch; real Chromium render/performance is not verified here. See `V9-TEST-REPORT.md` for tested scope.
+
+
+## V10 Arabic kinetic typography update
+
+- Adaptive captions no longer draw the `LocalScrim` rectangle/feathered backing. The typography layer is clipped to its measured safe zone and uses palette-aware foreground colors, font hierarchy and per-word reveal instead of a caption backplate.
+- Arabic emphasis uses the existing Director-authored `emphasisWords` indices; emphasized words receive a larger display face and accent treatment. Do not infer emphasis from transcript uncertainty or alter the transcript.
+- Typography presets intentionally vary Cairo, Kufi, Naskh and Ruqaa roles while retaining exact transcript words, Arabic shaping and RTL layout.
+- Contrast is no longer guaranteed by a backing scrim. Review busy/bright footage carefully; choose a safer scene palette or composition when text is not legible rather than reintroducing LocalScrim.

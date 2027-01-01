@@ -97,6 +97,11 @@ assert.equal(wordTypography(typographyPreset('cinematic'),true,'الصبر',112)
 assert.equal(wordTypography(typographyPreset('quiet'),true,'الصبر',112).accent,false);
 assert.equal(wordTypography(typographyPreset('quiet'),true,'الصبر',112).font,'Naskh');
 assert.equal(wordTypography(typographyPreset('statement'),true,'الصبر',112).font,'Kufi');
-assert.equal(wordTypography(typographyPreset('editorial'),true,'الصبر',112).font,'Cairo');
+assert.equal(wordTypography(typographyPreset('editorial'),true,'الصبر',112).font,'Kufi');
 assert.notDeepEqual(typographyPreset(undefined,0),typographyPreset(undefined,1));
 console.log('V9 card tests: actual draw coordinates, top/bottom/tie/composite/crop/face fallback, <=2px block centering, 4 font presets passed');
+
+const engineSource=await (await import('node:fs/promises')).readFile(new URL('../engine/engine.js',import.meta.url),'utf8');
+assert(!engineSource.includes('function localScrim('),'V10 adaptive typography must not contain LocalScrim');
+assert(!engineSource.includes('localScrim(g,'),'V10 adaptive typography must not call LocalScrim');
+console.log('V10 no-LocalScrim renderer contract passed');

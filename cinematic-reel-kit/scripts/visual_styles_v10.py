@@ -1,0 +1,43 @@
+"""V10 semantic visual-style direction. Deterministic offline hints only; host-authored semantic plan remains authoritative."""
+from __future__ import annotations
+import re
+
+STYLES={'cinematic_3d','editorial_motion','infographic_motion','speaker_focus','hybrid'}
+EDITORIAL_PALETTE={'cream':'#F2EBDD','red':'#C8102E','burgundy':'#3A0714','ink':'#171416','muted':'#B9AE9C'}
+
+# Signals are deliberately broad, multilingual, and explainable. They do not claim emotion recognition.
+SIGNALS={
+ 'editorial_motion':('سنة سنين سنوات تاريخ قبل بعد قصة حكاية مثال يعني تخيل اسأل سؤال حقيقة رقم ترتيب مرحلة','year years history before after story example imagine question fact number order stage'),
+ 'infographic_motion':('نسبة عدد أرقام رقم قياس مقارنة أكثر أقل ضعف نصف أول ثاني ثالث خطوات مراحل مستوى','percent number figures measure compare more less double half first second third steps stages level'),
+ 'speaker_focus':('أنا أنت احنا نحن انتوا اسمع اسأل أقول أقولك رأيي ركز بص لي شخصيا','i you we listen ask tell focus look personally'),
+ 'cinematic_3d':('عالم بحر جبل طريق نور ظلام باب شجرة بذرة مطر سفينة كهف فضاء','world sea mountain path light darkness door tree seed rain boat cave space'),
+}
+
+def _norm(s):
+    s=s.lower()
+    s=re.sub(r'[\u064b-\u065f\u0670ـ]','',s)
+    return re.sub(r'[^\w\s]',' ',s)
+
+def classify_style(text, mood='neutral', pacing=None, purpose='narrative', index=0, previous=None):
+    """Return a style + transparent scores; editorial is selected only with evidence."""
+    n=_norm(text); scores={k:0 for k in STYLES if k!='hybrid'}
+    for style,(_arabic,_english) in SIGNALS.items():
+        terms=_norm(_arabic+' '+_english).split()
+        scores[style]=sum(1 for term in terms if term and re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',n))
+    if mood in ('story','reflection','emphasis','tension'): scores['editorial_motion']+=1
+    if purpose in ('explanation','comparison','sequence','statistics'): scores['infographic_motion']+=3
+    if purpose in ('direct_address','testimony','personal'): scores['speaker_focus']+=3
+    if mood in ('prayer','hope') and scores['cinematic_3d']: scores['cinematic_3d']+=1
+    # Keep an anchor style when evidence is weak; avoid forced editorial default.
+    ranked=sorted(scores.items(),key=lambda x:(-x[1],x[0]))
+    best,score=ranked[0]
+    if score<2: best='speaker_focus' if purpose=='direct_address' else 'cinematic_3d'
+    # Hybrid only when two distinct styles have meaningful evidence.
+    second=next((k for k,v in ranked if k!=best and v>=2),None)
+    if second and score>=3 and abs(score-scores[second])<=1: best='hybrid'
+    # Deterministic anti-streak: if same style repeats 3 times, use second evidence-backed style.
+    if previous==best and score<4 and second: best=second
+    return {'style':best,'scores':scores,'reason':f"semantic signals: {', '.join(k for k,v in ranked if v)}; mood={mood}; purpose={purpose}"}
+
+def validate_style(style):
+    return style in STYLES
