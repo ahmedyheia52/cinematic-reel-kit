@@ -38,7 +38,12 @@ class VisualTests(unittest.TestCase):
     def test_composite_and_cutout_fallback(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);j,rows=fixture(p);n=len(rows)
-            plan={'version':6,'beats':[{'start':0,'end':4,'prop':'tree_storm','footage':'cutout','composite':'speaker_cutout','overlay':'light_leak','camera':'truck_left','transition':'hard_cut'},
+            if not shutil.which('ffmpeg'):self.skipTest('ffmpeg missing')
+            v=p/'fixture.mp4'
+            subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=180x320:rate=4:duration=6','-c:v','libx264','-pix_fmt','yuv420p',str(v)],check=True)
+            c={'id':'rain','file':str(v),'source':'synthetic test pattern','license':'original synthetic fixture only','permission':True,'tags':['رحمة','مطر'],'moods':['hope'],'duration':5}
+            (p/'manifest.json').write_text(json.dumps({'clips':[c]},ensure_ascii=False));prepare(p,p/'manifest.json')
+            plan={'version':6,'beats':[{'start':0,'end':4,'broll':'rain','footage':'cutout','composite':'speaker_cutout','overlay':'light_leak','camera':'truck_left','transition':'hard_cut'},
             {'start':4,'end':n,'footage':'full','speakerShot':'slow_push','transition':'film_burn','transitionBias':'lead','textMotion':'word_highlight'}]}
             sc=compile_plan(p,j,rows,plan,'cutout');self.assertEqual(sc[0]['footage'],'card')
             self.assertEqual(sc[0]['composite'],'speaker_card');self.assertNotIn('overlay',sc[0]);self.assertEqual(sc[1]['transition']['before'],.67)

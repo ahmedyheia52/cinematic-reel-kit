@@ -193,11 +193,13 @@ def plan_v6(info,ceiling,theme_for):
             del beat['footage']
             if id:beat['broll']=id;beat['reason']='approved local B-roll tags match phrase (heuristic; host reviews meaning)'
             else:
-                prop=mem.choose_prop(choices);beat['prop']=prop;beat['camera']='dolly_in' if mood=='tension' else 'dolly_out' if mood=='hope' else 'parallax'
-                beat['reason']='broad theme + whole-reel repetition rule (offline heuristic)'
+                # No 3D props exist in V11. Without approved B-roll the phrase
+                # is carried by the typography alone, on the palette page.
+                beat['textOnly']=True
+                beat['reason']='no approved B-roll; the sentence carries the frame (offline heuristic)'
             # Retain the speaker in selected long symbolic beats, rather
             # than mechanically alternating speaker and full-frame art.
-            if sec>=4.2 and score>=2 and i%3==1 and (id or beat.get('prop') in {'tree_storm','seed_grow','tunnel_light','sunrise_hope','ancient_cave','ancient_well','prayer_window','shared_arch','wheat_growth','sailing_boat','oil_lamp'}):
+            if sec>=4.2 and score>=2 and i%3==1 and id:
                 beat['footage']='cutout' if mode=='cutout' else 'card'
                 beat['composite']='speaker_cutout' if mode=='cutout' else 'speaker_card'
                 beat['reason']+='; speaker retained in inset'
@@ -205,8 +207,8 @@ def plan_v6(info,ceiling,theme_for):
         elif not anchor and not risky and not score and sec>=4.3 and i%4==2 and not (mem.last and (mem.last.get('prop') or mem.last.get('broll'))):
             # An occasional atmospheric establishing shot, not a claim that
             # any word corresponds to a religious symbol.
-            beat.pop('footage',None);beat['prop']=mem.choose_prop(['sunrise_hope','olive_branch','wheat_growth'])
-            beat['camera']='wide';beat['reason']='neutral scenic breathing room (no claimed word-symbol relation)'
+            beat['overlay']='mist' if mood in ('reflection','prayer') else 'dust'
+            beat['reason']='neutral atmospheric breathing room on the speaker (no claimed word-symbol relation)'
         else:
             beat['speakerShot']='slow_push' if mode=='full' and mood in ('emphasis','reflection') and pe['speech_rate']<4 else 'locked'
             if risky:beat['reason']+='; uncertain words, keep speaker'

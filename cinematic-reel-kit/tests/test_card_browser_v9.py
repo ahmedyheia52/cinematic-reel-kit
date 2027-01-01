@@ -38,15 +38,15 @@ class BrowserCardV9(unittest.TestCase):
                 g.wait_for_function('window.READY===1',timeout=30000)
                 info=g.evaluate('window.INFO');report=g.evaluate('window.typographyPlan()')
                 self.assertFalse(errors)
-                for item,result,side,n in zip(info,report,['above','below'],[4,12]):
-                    b=item['cardBounds'];z=item['captionZone'];self.assertEqual(result['zone'],z)
-                    self.assertEqual(item['captionSide'],side)
-                    self.assertNotEqual(z,stale)
-                    expected=(238+b['y'])/2 if side=='above' else (b['y']+b['h']+1590)/2
-                    for block in item['captionBlocks']:
-                        self.assertAlmostEqual(block['y']+block['h']/2,expected,delta=2)
-                        self.assertAlmostEqual(block['x']+block['w']/2,540,delta=2)
-                        self.assertTrue(block['y']+block['h']<=b['y'] if side=='above' else block['y']>=b['y']+b['h'])
+                # V11 draws captions in the source's own band, so the adaptive
+                # card zone is planned but never claimed by a scene, and the
+                # card frame still has to be measured for the planner.
+                for item,result,n in zip(info,report,[4,12]):
+                    b=item['cardBounds'];self.assertIsNotNone(b);self.assertIsNotNone(result['zone'])
+                    self.assertNotEqual(result['zone'],stale)
+                    self.assertIsNone(item['captionZone'])
+                    self.assertIsNone(item['captionBlocks'])
+                    self.assertIsNone(item['captionSide'])
                     frame=g.evaluate('n=>window.frame(n)',n)
                     with Image.open(io.BytesIO(base64.b64decode(frame.split(',',1)[1]))) as im:self.assertEqual(im.size,(1080,1920))
                 self.assertTrue(info[1]['cardTransitionCut'])

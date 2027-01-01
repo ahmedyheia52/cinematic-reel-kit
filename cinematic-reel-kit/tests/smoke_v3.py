@@ -12,16 +12,15 @@ def main():
         p=Path(temp);F=12
         trs=sorted(TRANSITIONS);N=(len(trs)+1)*36
         j={'auto':{'fps':F,'fpsFrac':'12','speech':N,'frames':N,'total':N,'tail':0,'segs':[[0,N,0]],'logo':False},'palette':{},'src':'src.mp4','scenes':[]}
-        props=['tree_storm','candle_hope','seed_grow','heart_heal','sunrise_hope']
         rows=[];beats=[]
         for i,tr in enumerate(['hard_cut']+trs):
             a=len(rows)
             for k,w in enumerate(['الصبر','مفتاح','الفرج']):rows.append({'i':a+k,'word':w,'at':i*3+.2+k*.6})
-            beats.append(dict(start=a,end=a+3,prop=props[i%len(props)],transition=tr,camera=sorted(SHOTS)[i%len(SHOTS)],lighting=sorted(LIGHTS)[i%len(LIGHTS)],textMotion=sorted(MOTIONS)[i%len(MOTIONS)],reason='test'))
-        assert len(props_catalog())==75,len(props_catalog())
+            beats.append(dict(start=a,end=a+3,textOnly=True,transition=tr,textMotion=sorted(MOTIONS)[i%len(MOTIONS)],reason='test'))
+        assert props_catalog()==set(),props_catalog()
         compile_plan(p,j,rows,{'beats':beats},'card')
         assert audit(p,j,rows)
-        j['quality3d']='draft';(p/'project.json').write_text(json.dumps(j))
+        (p/'project.json').write_text(json.dumps(j))
         with sync_playwright() as pw:
             b,g=page(pw,serve(str(p))+'/kit/film.html?draft=1')
             try:
@@ -37,6 +36,6 @@ def main():
                     assert mae<=.5 and changed<=.01,('nondeterministic',s['transition'],mae,changed)
                     assert a!=z,('visuals identical',s['transition'])
                     print(s['transition'],'ok',flush=True)
-                print('PASS: 75 IDs, current transition/camera/lighting catalogue represented, exact transcript order, deterministic seeking')
+                print('PASS: no 3D props, current transition/text-motion catalogue represented, exact transcript order, deterministic seeking')
             finally:b.close()
 if __name__=='__main__':main()

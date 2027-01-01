@@ -207,7 +207,10 @@ SC.forEach((s,i)=>{
   // a stationary dissolve is fine only when neither card overlaps either
   // active caption band. Preserve all transitions between non-card scenes.
   const type=typeof s.transition==='string'?s.transition:s.transition?.type;
-  if(cardTransitionNeedsCut(type,prev._card?.bounds,prev._l.zone,s._card?.bounds,s._l.zone)){
+  // V11 keeps captions in the source band, so that band is the keep-out the
+  // card must not travel into.
+  const band={x:60,y:TOP0,w:960,h:BOT0-TOP0};
+  if(cardTransitionNeedsCut(type,prev._card?.bounds,prev._l.zone||band,s._card?.bounds,s._l.zone||band)){
    s.transition={type:'hard_cut'};s._cardTransitionCut=true;
   }
  }
