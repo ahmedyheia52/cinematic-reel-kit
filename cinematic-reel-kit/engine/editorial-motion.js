@@ -49,28 +49,24 @@ function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const A
        g.fillText('×٣',cx+arm-190,rY+112);g.restore()}
      for(let i=0;i<4;i++)line(g,150,1660+i*18,930,1660+i*18,AC,1,.14);
    }else if(variant==='months'){
-     // A sacred month means a great month: one month named twice on one measured scale.
-     const grow=1+ease(clamp((p-.24)/.46))*1.9,base=1680,small=240,big=small*grow;
-     // the scale the second naming is read against
-     for(let i=0;i<=18;i++){const y=base-i*48,major=i%4===0;
-       line(g,140,y,140+(major?34:16),y,INK_,major?2.5:1.5,major?.6:.35)}
-     line(g,140,base,140,base-18*48,INK_,2,.5);
-     // the ordinary naming, sitting on the same baseline
-     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.92;g.strokeStyle=INK_;g.lineWidth=4;
+     // One month named twice: the ordinary naming and the great naming stand on one baseline, and a scale reads the rise.
+     const grow=1+ease(clamp((p-.24)/.46))*2.0,base=1680,small=240,big=small*grow;
+     line(g,120,base,980,base,INK_,4,.85);
+     // the scale the rise is read against
+     for(let i=0;i<=15;i++){const y=base-i*48,major=i%4===0;
+       line(g,120,y,120+(major?30:14),y,INK_,major?2.5:1.5,major?.55:.3)}
+     // the great naming rises from the baseline
+     g.save();g.fillStyle=AC;g.globalAlpha=.94;g.fillRect(400,base-big,260,big);g.restore();
+     g.save();g.direction='rtl';g.textAlign='center';g.fillStyle=CREAM_;g.font='700 '+Math.round(48+(big-small)/small*22)+'px Naskh, Cairo';
+     g.fillText('عظيم',530,base-big/2+22);g.restore();
+     // the ordinary naming sits beside it on the same baseline
+     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.95;g.strokeStyle=INK_;g.lineWidth=4;
      g.strokeRect(700,base-small,260,small);
      g.fillStyle=INK_;g.font='700 52px Naskh, Cairo';g.fillText('حرام',830,base-small/2+18);g.restore();
-     line(g,150,base-small,700,base-small,INK_,1.5,.35);
-     // the great naming, measured against it
-     g.save();g.fillStyle=AC;g.globalAlpha=.94;g.fillRect(260,base-big,260,big);g.restore();
-     g.save();g.direction='rtl';g.textAlign='center';g.fillStyle=CREAM_;g.font='700 '+Math.round(48+(big-small)/small*26)+'px Naskh, Cairo';
-     g.fillText('عظيم',390,base-big/2+22);g.restore();
-     line(g,150,base-big,260,base-big,AC,2,.6);
-     line(g,260,base-big,520,base-big,AC,1,.25);
-     const a=ease(clamp((p-.12)/.26));
-     if(a>0){const x1=690,x2=578;
-       line(g,x1,base-small/2,x2,base-small/2,AC,6,.95*a);
-       line(g,x2,base-small/2,x2+30,base-small/2-24,AC,6,.95*a);
-       line(g,x2,base-small/2,x2+30,base-small/2+24,AC,6,.95*a)}
+     // the rise, marked on the scale
+     line(g,150,base-big,400,base-big,AC,2.5,.75);
+     line(g,120,base-big,400,base-big,AC,1,.2);
+     line(g,120,base-small,700,base-small,INK_,1.5,.28);
    }else if(variant==='referent'){
      // The pronoun in its own clause, followed to the four months it refers to, with the reading that says so.
      const clause='فلا تظلموا فيهن',word='فيهن',font='400 66px Naskh, Cairo';
