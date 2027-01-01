@@ -65,3 +65,11 @@
 - Added a caution: without a scrim, foreground contrast is palette-dependent and must be visually reviewed on bright/busy footage. No blanket 4.5:1 guarantee is claimed for arbitrary moving footage.
 - This follow-up is part of V10; it does not create V11.
 - Follow-up verification after this change: `node --check engine/engine.js` passed; typography, editorial-motion, color, compositor, render-profile and memory JavaScript tests passed; Python compileall passed; Python unittest discovery ran 79 tests (78 passed, 1 skipped, 0 failed). The skipped browser test retains its host-navigation restriction. The color test's contrast assertion applies to its existing theoretical-scrim helper, not to the newly scrim-free adaptive typography renderer.
+
+## V10 update — pixel-aware typography ink (2027-01-01)
+
+- Added `pixelContrastColor()` to select caption ink from sampled luminance values in the actual composited pixels under each word's text box. Sampling uses local low/high luminance quantiles and chooses the candidate with the strongest worst-case contrast.
+- Wired the sampler into both adaptive word typography and legacy caption word rendering. It reads the current render canvas immediately before each word is drawn; no assumed scene/background colour is used for the ink decision.
+- Added dark-pixel, bright-pixel, and mid-tone synthetic tests.
+- Verification: Python focused suite — 43 passed. Python full suite — 78 passed, 1 skipped. Six JavaScript suites passed, including the pixel-colour tests. `node --check` passed for `engine/engine.js` and `engine/editing/color.js`.
+- `tests/world_geometry.mjs` was not counted as passed: its relative import `./core3d.js` resolves to a missing `tests/core3d.js` path in this repository layout. No browser pixel-render test was performed; these checks validate the sampling/selection logic and integration syntax, not a rendered-video visual review.

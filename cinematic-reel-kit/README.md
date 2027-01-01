@@ -132,3 +132,7 @@ The JS test records the actual plain/composite card drawing commands and checks 
 - Arabic emphasis uses the existing Director-authored `emphasisWords` indices; emphasized words receive a larger display face and accent treatment. Do not infer emphasis from transcript uncertainty or alter the transcript.
 - Typography presets intentionally vary Cairo, Kufi, Naskh and Ruqaa roles while retaining exact transcript words, Arabic shaping and RTL layout.
 - Contrast is no longer guaranteed by a backing scrim. Review busy/bright footage carefully; choose a safer scene palette or composition when text is not legible rather than reintroducing LocalScrim.
+
+## Pixel-aware caption contrast
+
+- Adaptive and legacy caption ink is selected from the actual composited pixels beneath each word, using local luminance quantiles rather than an assumed scene/background colour.

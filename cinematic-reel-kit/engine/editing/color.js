@@ -66,3 +66,27 @@ export function captionScrim(g,lines,style,h,w){
  }
  g.restore();
 }
+
+
+// Choose caption ink from the pixels actually beneath its current glyph box.
+// Two luminance quantiles avoid letting one specular pixel or one deep shadow
+// dominate the decision. Candidate is selected for the strongest worst-case
+// contrast across the sampled local image, not a project/background preset.
+export function pixelContrastColor(imageData,candidates=['#FFFFFF','#000000']){
+ const d=imageData?.data,w=imageData?.width,h=imageData?.height;
+ if(!d||!w||!h||d.length<w*h*4)return candidates[0]||'#FFFFFF';
+ const values=[];
+ const step=Math.max(1,Math.floor(Math.sqrt((w*h)/1800)));
+ for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+  const i=(y*w+x)*4,a=d[i+3]/255;
+  const r=d[i]*a+255*(1-a),g=d[i+1]*a+255*(1-a),b=d[i+2]*a+255*(1-a);
+  const lin=[r,g,b].map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+  values.push(lin[0]*.2126+lin[1]*.7152+lin[2]*.0722);
+ }
+ if(!values.length)return candidates[0]||'#FFFFFF';
+ values.sort((a,b)=>a-b);
+ const at=p=>values[Math.min(values.length-1,Math.floor((values.length-1)*p))];
+ const lo=at(.12),hi=at(.88);
+ const score=c=>{if(!validHex(c))return -1;const l=luminance(c);return Math.min((Math.max(l,lo)+.05)/(Math.min(l,lo)+.05),(Math.max(l,hi)+.05)/(Math.min(l,hi)+.05));};
+ return candidates.filter(validHex).sort((a,b)=>score(b)-score(a))[0]||'#FFFFFF';
+}

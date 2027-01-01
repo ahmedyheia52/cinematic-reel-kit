@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../engine/editing/color.js',import.meta.url),'utf8');
-const {GRADES,paletteFor,captionStyle,captionScrim,mix,contrast}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {GRADES,paletteFor,captionStyle,captionScrim,mix,contrast,pixelContrastColor}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const brands=[{}, {accent:'#D2AA5A',light:'#F0C26B',dark:'#111111',cream:'#FFF5D2',ink:'#322A1F',color:'#885533'},
  {accent:'#FFFFFF',light:'#000000',dark:'#FFFFFF',cream:'#000000',ink:'#FFFFFF',color:'#AAAAAA'},
  {accent:'#FE0202',light:'#222222',dark:'#170C20',cream:'#EEE9E5',ink:'#10020B',color:'#B03051'}];
@@ -14,6 +14,13 @@ for(const grade of Object.keys(GRADES))for(const brand of brands)for(const locke
   }
   count++;
 }
+
+// Pixel-aware ink follows the real local pixels, not scene metadata.
+const pixel=(r,g,b)=>({width:2,height:2,data:new Uint8ClampedArray([r,g,b,255,r,g,b,255,r,g,b,255,r,g,b,255])});
+assert.equal(pixelContrastColor(pixel(12,12,12),['#FFFFFF','#000000']),'#FFFFFF');
+assert.equal(pixelContrastColor(pixel(245,245,245),['#FFFFFF','#000000']),'#000000');
+assert.equal(pixelContrastColor(pixel(128,128,128),['#FFFFFF','#000000']),'#000000');
+
 assert.equal(paletteFor(brands[1],'water',true).accent,brands[1].accent);
 assert.notEqual(paletteFor(brands[1],'water',false).accent,paletteFor(brands[1],'earth',false).accent);
 const ops=[],g={save(){},restore(){},createLinearGradient(...v){assert(v.every(Number.isFinite));return {addColorStop(x){assert(x>=0&&x<=1);}};},fillRect(...v){ops.push(v);}};
