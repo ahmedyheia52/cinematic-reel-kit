@@ -1,4 +1,4 @@
-"""V9.2 repository-first policy self-attestation gate (V10.2 policy set).
+"""V11 repository-first policy self-attestation gate (V11 policy set).
 
 This records the host's explicit statement that it read the current policy.
 It does NOT prove reading, understanding, or protect against deliberate tampering.
@@ -8,8 +8,8 @@ import argparse, hashlib, json, os, sys, tempfile, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-POLICY_VERSION='V10.2'
-POLICY_REVISION='v10.2-editorial-portrait-1'
+POLICY_VERSION='V11'
+POLICY_REVISION='v11-flat-typography-1'
 CONFIRMATION='I_READ_THE_CURRENT_REEL_POLICY'
 ACK_NAME='policy-read.json'
 SOURCE_BIND_NAME='policy-source.json'
@@ -18,7 +18,7 @@ REQUIRED=(
     'AGENTS.md','SKILL.md','README.md',MASTER,
     'references/pipeline-v91.md','references/directing.md',
     'references/director-v6.md','references/typography-v9.md',
-    'references/worlds-v7.md','references/instinct-v81.md',
+    'references/instinct-v81.md',
     'references/render-v8.md','references/visual-direction-v10.md',
 )
 class PolicyError(RuntimeError): pass

@@ -61,12 +61,6 @@ THEMES=[
  ('faith','دعاء صلاه صلاة ذكر تسبيح سجود prayer worship', ['prayer_beads','prayer_rug','prayer_window','mosque_arch']),
  ('stories','بئر كهف قميص قمح سفينه سفينة سلة well cave basket', ['ancient_well','ancient_cave','grain_storage','river_basket']),
 ]
-def _profile_export(name):
-    source=(Path(KIT)/'engine/world-profiles.js').read_text()
-    return json.loads(source.split('export const '+name+' = ',1)[1].split(';',1)[0])
-WORLD_PROFILES=_profile_export('WORLD_PROFILES')
-WORLD_ALIASES=_profile_export('WORLD_ALIASES')
-WORLD_PROPS=set(WORLD_PROFILES)
 
 def die(s):raise ValueError(s)
 def norm(s):
@@ -74,7 +68,7 @@ def norm(s):
     return re.sub(r'[^\w]','',s.translate(str.maketrans('أإآىة','ااايه')))
 def tokens(s):return [norm(w) for w in s.split()]
 def props_catalog():
-    return set(WORLD_PROFILES)
+    return set()
 def write(path,obj): Path(path).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding='utf-8')
 def get_words(p,j):
     raw=json.loads((p/'words.json').read_text(encoding='utf-8'))
@@ -136,7 +130,7 @@ def analyze(p,j,rows):
     for a,b in phrase_ranges(rows,end):
         phrases.append({'start':a,'end':b,'at':rows[a]['at'],'text':' '.join(r['word'] for r in rows[a:b])})
     info={'duration':end,'words':rows,'phrases':phrases,'audio':audio,'uncertain_word_indices':uncertain,
-          'catalogue':sorted(props_catalog()),'immersive_worlds':sorted(WORLD_PROPS),'world_profiles':WORLD_PROFILES,'neutral_establishing':['ancient_city','palm_dates','sailing_boat','crescent','olive_branch','mountain_path','sunrise_hope','prayer_window'],'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
+          'visual_devices':['footage full','footage card','footage cutout','b-roll','infographic','text only'],'note':'Indices zero-based; end exclusive. Preserve all source speech. Amplitude is timing evidence, not emotion.'}
     status=p/'transcription_status.json'
     if status.exists():
         from asr_consensus import digest
@@ -173,8 +167,7 @@ def fallback_legacy(info,footage):
         # Speaker is the anchor. Never select technology as a religious metaphor.
         choose=score>0 and i>0 and not last_prop and len(r)>=3
         if choose:
-            prop=min(choices,key=lambda v:(used.get(v,0),choices.index(v)));used[prop]=used.get(prop,0)+1
-            beats.append({'start':a,'end':b,'prop':prop,'mood':mood,'reason':'timed phrase, matching broad theme (offline heuristic)'})
+            beats.append({'start':a,'end':b,'textOnly':True,'mood':mood,'reason':'timed phrase, matching broad theme (offline heuristic)'})
         else:beats.append({'start':a,'end':b,'footage':footage,'mood':mood,'reason':'retain speaker, preserve context'})
         last_prop=choose
     return {'version':3,'mode':'offline_heuristic','palette':'faith','beats':beats}
@@ -200,10 +193,10 @@ def check_plan(plan,rows,catalog,broll=None):
         a,e=b.get('start'),b.get('end')
         if type(a)!=int or type(e)!=int or a!=next_ or e<=a or e>n:die(f'Beat {i}: contiguous word ranges required; expected start {next_}')
         next_=e
-        nvisual=sum(bool(b.get(k)) for k in ('footage','prop','textOnly','broll'))
+        nvisual=sum(bool(b.get(k)) for k in ('footage','textOnly','broll'))
         composite=b.get('composite')
         if composite:
-            if composite not in LAYOUTS or nvisual!=2 or not (b.get('prop') or b.get('broll')) or not b.get('footage') or b.get('textOnly'):die(f'Beat {i}: composite needs one background and speaker')
+            if composite not in LAYOUTS or nvisual!=2 or not b.get('broll') or not b.get('footage') or b.get('textOnly'):die(f'Beat {i}: composite needs one background and speaker')
             if b['footage']!=('cutout' if composite=='speaker_cutout' else 'card'):die(f'Beat {i}: composite footage must match layout')
         elif nvisual!=1:die(f'Beat {i}: exactly one visual unless compositing')
         if b.get('broll') and b['broll'] not in broll:die(f'Beat {i}: unavailable authorized B-roll')
@@ -215,8 +208,7 @@ def check_plan(plan,rows,catalog,broll=None):
         if 'visualStyle' in b and not validate_style(b['visualStyle']):die(f'Beat {i}: invalid visualStyle')
         if b.get('visualStyle') in CUTOUT_STYLES and b.get('footage')!='cutout':die(f'Beat {i}: {b["visualStyle"]} needs footage cutout (prepare the masks with prep_footage.py --cutout)')
         if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
-        if b.get('prop'):b['prop']=WORLD_ALIASES.get(b['prop'],b['prop'])
-        if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
+        if b.get('prop'):die(f'Beat {i}: v11 draws no 3D props; use footage, B-roll, an infographic or a card')
         for k,choices in [('mood',MOODS),('camera',SHOTS),('lighting',LIGHTS),('textMotion',MOTIONS)]:
             if k in b and b[k] not in choices:die(f'Beat {i}: invalid {k}')
         tr=b.get('transition')
@@ -287,16 +279,6 @@ def compile_plan(p,j,rows,plan,footage):
         if 'transitionDirection' in b:s['transition']['direction']=b['transitionDirection']
         if b.get('broll'):s['broll']=b['broll']
         if b.get('overlay'):s['overlay']=b['overlay']
-        if prop:
-            s.update(prop=prop,camera=b.get('camera','push' if mood in ('tension','emphasis') else 'pull' if mood=='hope' else 'wide'),lighting=b.get('lighting',{'tension':'low_key','hope':'hope','prayer':'soft'}.get(mood,'natural')))
-            if 'cueWord' in b:s['cues']=[rows[b['cueWord']]['at']]
-            if b.get('cameraMoves'):s['cameraMoves']=[{'at':rows[m['word']]['at'],'to':m['to']} for m in b['cameraMoves']]
-            elif next_t-at>5.5 and mood in ('story','tension','hope'):
-                # Same 3D instance and animation; camera can cut inside without resetting.
-                q=rows[(a+e)//2]['at'];s['cameraMoves']=[{'at':q,'to':'detail' if mood=='tension' else 'hero' if mood=='hope' else 'arc'}]
-            # World grade stays coherent; the renderer finds available space.
-            if prop in WORLD_PROPS:
-                s['visual']='world';s['grade']=WORLD_PROFILES[prop]['grade']
 
         if visual_style in CUTOUT_STYLES:
             # The disc sits below the caption band; both numbers come from the
@@ -351,10 +333,10 @@ def compile_plan(p,j,rows,plan,footage):
             decision['cardPlacement']=scene['cardPlacement']
             if 'cardY' in scene:decision['cardY']=scene['cardY']
         decision['typographyStyle']=scene['typographyStyle']
-    first=next((s for s in scenes if s.get('prop')),scenes[0])
+    first=scenes[0]
     idx=scenes.index(first);a,e=beats[idx]['start'],beats[idx]['end']
     excerpt=' '.join(r['word'] for r in rows[a:min(e,a+4)])
-    j['cover']={'at':first['at'],'bg':'dark','lines':[{'t':excerpt.replace('@','＠'),'role':'accent',**({'s':145} if first.get('prop') in WORLD_PROPS else {})}],**({'prop':first['prop'],'grade':first.get('grade','forest'),'q':1.6,**({'visual':'world'} if first['prop'] in WORLD_PROPS else {})} if first.get('prop') else {'footage':first.get('footage','card')})}
+    j['cover']={'at':first['at'],'bg':'dark','lines':[{'t':excerpt.replace('@','＠'),'role':'accent'}],'footage':first.get('footage','card')}
     j.setdefault('device',{});j['device'].setdefault('chat',[])
     save(str(p),j);write(p/'director-decisions.json',{'mode':j['editing']['mode'],'preserved_words':len(rows),'preserved_source_frames':A['frames'],'decisions':decisions})
     return scenes
@@ -369,7 +351,7 @@ def audit(p,j,rows):
     if j.get('editing',{}).get('version',0)>=6:
         available=load_catalog(p)
         for i,s in enumerate(sc):
-            mode=s.get('composite');bg_count=sum(bool(s.get(k)) for k in ('prop','broll'))
+            mode=s.get('composite');bg_count=sum(bool(s.get(k)) for k in ('broll',))
             if mode and (mode not in LAYOUTS or bg_count!=1 or s.get('footage')!=('cutout' if mode=='speaker_cutout' else 'card')):issues.append(f'Scene {i+1}: invalid composite')
             if not mode and bg_count+bool(s.get('footage'))>1:issues.append(f'Scene {i+1}: invalid layer count')
             if s.get('broll') and s['broll'] not in available:issues.append(f'Scene {i+1}: missing B-roll')

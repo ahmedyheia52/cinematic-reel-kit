@@ -78,7 +78,6 @@ For these props, omit cues to let the action automatically fit the shot; use exp
 `cues` in **absolute source seconds** when an action must land on a spoken word.
 The numbers below denote cue indexes, not timestamps. Optional `opts.speed` overrides
 the automatic playback rate (1 = authored pace). Suggested local timings are exported
-as `STORY_CUES` in `engine/props.js`; do not copy local offsets directly into the source timeline.
 For a calm visual style use `"calm": true`.
 
 | Prop | Meaning | Optional cues |
@@ -142,8 +141,6 @@ respectful and avoid fabricated quotations or figures of prophets.
 Pick the picture behind the sentence, not a literal drawing of a word. If two props fit, take the one that changes at the key word. If nothing fits, write a new one.
 
 ## A new prop
-Put `custom.js` in the project: `import {THREE,cl,io,back,mesh,mat,rb,stage,ACC,GLOW,INK,CHROME,CREAM,GOLD,STONE} from '/kit/core3d.js'; export const PROPS={ my_prop:{ build(o){const st=stage(); ...; st.s.add(obj); return st}, draw(st,u,q,o){ ... } } };`
-`u` = seconds since the scene began, `q[0]` = seconds since cue 0 (negative before it). Stay inside 4.0 wide by 4.6 high around the origin. Everything must be computed from `u` and `q`, never from the previous frame. Use the palette materials. Copy a similar prop from `engine/props.js` as a start. No figures of God, prophets or angels, and no real people.
 
 ## Palettes
 If the user has a logo or colours, `brand.py` writes the palette: do not edit it by hand. Use this list only when they have none.

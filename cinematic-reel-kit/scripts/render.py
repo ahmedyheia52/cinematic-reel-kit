@@ -21,12 +21,10 @@ def flag(argv,name,default):
     if name not in argv:return default
     try:return argv[argv.index(name)+1]
     except IndexError:die(name+' needs a value')
-def needs3d(j):
-    return bool(any(s.get('prop') for s in j.get('scenes',[])) or (j.get('cover') or {}).get('prop'))
 def film_url(p,profile):
     return serve(p)+"/kit/film.html?profile="+profile+("&runtime=instinct" if RUNTIME['low_memory'] else "")
 def open_page(pw,p,j,profile):
-    return page(pw,film_url(p,profile),require_webgl=needs3d(j))
+    return page(pw,film_url(p,profile),require_webgl=False)
 def encode(g,A,a,b,dest,profile,threads):
     _,_,crf=PROFILES[profile]
     e=subprocess.Popen(["ffmpeg","-v","error","-y","-threads","1","-f","mjpeg","-framerate",A["fpsFrac"],"-i","-",
@@ -52,7 +50,7 @@ def encode(g,A,a,b,dest,profile,threads):
 def batch(p,j,plan):
     directory=Path(plan['directory']);profile=plan['profile'];A=j['auto']
     with sync_playwright() as pw:
-        url=film_url(p,profile);br,g=page(pw,url,require_webgl=needs3d(j))
+        url=film_url(p,profile);br,g=page(pw,url,require_webgl=False)
         try:
             for i,c in enumerate(plan['chunks']):
                 t=time.monotonic()
@@ -69,7 +67,7 @@ def batch(p,j,plan):
                     br.close();br=None;time.sleep(.5)
                     if resources()['memory_bytes']<128*1024**2:
                         raise RuntimeError('Memory pressure remains; completed chunks saved. Retry after memory is available.')
-                    br,g=page(pw,url,require_webgl=needs3d(j))
+                    br,g=page(pw,url,require_webgl=False)
         finally:
             if br:br.close()
 def info(p,j,profile='final'):
@@ -258,13 +256,13 @@ def main():
         if profile not in PROFILES:die('Unknown profile')
         if '--repair-layout' in argv:profile='final'
         url=film_url(p,profile)
-        br,g=page(pw,url,require_webgl=needs3d(j));I=g.evaluate("INFO");L=[]
+        br,g=page(pw,url,require_webgl=False);I=g.evaluate("INFO");L=[]
         if c=="check" and "--repair-layout" in argv:
             fixes=[]
             for _ in range(2):
                 change=repair_layout(j,I)
                 if not change:break
-                fixes.extend(change);save(p,j);br.close();br,g=page(pw,url,require_webgl=needs3d(j));I=g.evaluate("INFO")
+                fixes.extend(change);save(p,j);br.close();br,g=page(pw,url,require_webgl=False);I=g.evaluate("INFO")
             Path(f"{p}/qc-layout-repairs.json").write_text(json.dumps({'repairs':fixes,'remaining':[{ 'scene':s['i'],'warnings':s['warn']} for s in I if s['warn']],'note':'Measured layout only; host must review rendered contact sheet and transitions.'},indent=2,ensure_ascii=False))
 
         try:
