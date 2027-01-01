@@ -1,4 +1,4 @@
-"""V9.2 repository-first policy self-attestation gate.
+"""V9.2 repository-first policy self-attestation gate (V10.2 policy set).
 
 This records the host's explicit statement that it read the current policy.
 It does NOT prove reading, understanding, or protect against deliberate tampering.
@@ -8,8 +8,8 @@ import argparse, hashlib, json, os, sys, tempfile, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-POLICY_VERSION='V10'
-POLICY_REVISION='v10-multi-style-direction-1'
+POLICY_VERSION='V10.2'
+POLICY_REVISION='v10.2-editorial-portrait-1'
 CONFIRMATION='I_READ_THE_CURRENT_REEL_POLICY'
 ACK_NAME='policy-read.json'
 SOURCE_BIND_NAME='policy-source.json'

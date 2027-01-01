@@ -1,9 +1,9 @@
-# Cinematic Reel Kit V9.2 — mandatory agent entry point
+# Cinematic Reel Kit V10.2 — mandatory agent entry point
 
 For every new reel request, this repository is the default production workflow.
 Do not require the user to resend the master prompt. Before inspecting the source
 or starting processing, open and actually read `SKILL.md`, `README.md`, and the
-complete `INSTINCT-PROMPT-V9.1.md` (canonical V9.2 master; legacy filename).
+complete `INSTINCT-PROMPT-V9.1.md` (canonical master; legacy filename).
 Read the references listed by `scripts/policy_gate.py PROJECT show`.
 
 ## First actions for EACH new project

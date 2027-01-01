@@ -1,4 +1,7 @@
-# Cinematic Reel Kit V9.2
+# Cinematic Reel Kit V10.2
+
+V10.2 adds the `editorial_portrait` visual style: the speaker's real cutout masked into a filled accent disc with measured ticks on its circumference, a two-tier caption and a palette taken from the reel or from the video itself. See the skill [README](cinematic-reel-kit/README.md) and the [V10.2 test report](cinematic-reel-kit/V10.2-TEST-REPORT.md).
+
 
 A skill for turning a talking clip into a vertical 1080×1920 reel with synchronized captions, 3D scenes, and voice-first editing. Built originally by **Sharief Abdelmonem · AI Integration Coach** (#ai_with_sharief).
 

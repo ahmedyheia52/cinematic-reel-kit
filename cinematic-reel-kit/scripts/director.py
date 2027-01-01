@@ -11,7 +11,7 @@ from pathlib import Path
 from common import KIT,load,save
 from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, safe_mode, LAYOUTS,OVERLAYS,SPEAKER_SHOTS,NEW_CUTS,NEW_SHOTS,NEW_TEXT)
 from broll import load_catalog
-from visual_styles_v10 import classify_style,validate_style,STYLES
+from visual_styles_v10 import classify_style,validate_style,STYLES,PAGE_STYLES,CUTOUT_STYLES,PORTRAIT_HEAD_TOP,portrait_zone
 
 CARD_PLACEMENTS=('top','middle','bottom')
 TYPOGRAPHY_STYLES=('cinematic','editorial','quiet','statement')
@@ -191,6 +191,7 @@ def check_plan(plan,rows,catalog,broll=None):
         if 'cardY' in b and (type(b['cardY']) not in (int,float) or not math.isfinite(b['cardY']) or not 0<=b['cardY']<=1920):die(f'Beat {i}: invalid cardY')
         if 'typographyStyle' in b and b['typographyStyle'] not in TYPOGRAPHY_STYLES:die(f'Beat {i}: invalid typographyStyle')
         if 'visualStyle' in b and not validate_style(b['visualStyle']):die(f'Beat {i}: invalid visualStyle')
+        if b.get('visualStyle') in CUTOUT_STYLES and b.get('footage')!='cutout':die(f'Beat {i}: {b["visualStyle"]} needs footage cutout (prepare the masks with prep_footage.py --cutout)')
         if b.get('footage') and b['footage'] not in ('card','full','cutout'):die(f'Beat {i}: unsupported footage')
         if b.get('prop'):b['prop']=WORLD_ALIASES.get(b['prop'],b['prop'])
         if b.get('prop') and b['prop'] not in catalog:die(f'Beat {i}: unknown prop {b["prop"]}')
@@ -252,7 +253,7 @@ def compile_plan(p,j,rows,plan,footage):
         if not validate_style(visual_style):die(f'Beat {i}: unsupported visualStyle {visual_style}')
         if b.get('visualStyle'):style_info={**style_info,'reason':'explicit host semantic Director selection; '+style_info['reason']}
         previous_style=visual_style
-        s={'at':round(at,3),'bg':'cream' if visual_style in ('editorial_motion','infographic_motion') else 'dark','transition':{'type':transition},'lines':captions(rows,a,e,b,pauses,next_t),
+        s={'at':round(at,3),'bg':'cream' if visual_style in PAGE_STYLES else 'dark','transition':{'type':transition},'lines':captions(rows,a,e,b,pauses,next_t),
            'visualStyle':visual_style,
            'textMotion':b.get('textMotion','fade' if mood in ('prayer','reflection') else 'focus_in')}
         # Host can author a different style for a beat. Otherwise vary the voice
@@ -275,6 +276,11 @@ def compile_plan(p,j,rows,plan,footage):
             if prop in WORLD_PROPS:
                 s['visual']='world';s['grade']=WORLD_PROFILES[prop]['grade']
 
+        if visual_style in CUTOUT_STYLES:
+            # The disc sits below the caption band; both numbers come from the
+            # style, not from the footage, so every portrait scene composes alike.
+            s['headTop']=PORTRAIT_HEAD_TOP
+            s['captionZone']=portrait_zone()
         if source:
             if 'cardPlacement' in b:s['cardPlacement']=b['cardPlacement']
             if 'cardY' in b:s['cardY']=b['cardY']
@@ -298,7 +304,7 @@ def compile_plan(p,j,rows,plan,footage):
     for s in scenes:
         if 'grade' in s:last_grade=s['grade']
         else:s['grade']=last_grade
-    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['visualDirection']={'version':10,'styles':sorted(STYLES),'decisions':style_decisions,'selection':'semantic_signals_plus_host_plan'};j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
+    j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['visualDirection']={'version':10,'revision':'10.2','styles':sorted(STYLES),'decisions':style_decisions,'selection':'semantic_signals_plus_host_plan'};j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
     j['typography']={'version':9,'mode':'adaptive'}
     j['scenes']=scenes
     if v6:
@@ -336,6 +342,7 @@ def audit(p,j,rows):
             if s.get('overlay') and s['overlay'] not in OVERLAYS:issues.append(f'Scene {i+1}: unknown overlay')
             style=s.get('visualStyle','cinematic_3d')
             if not validate_style(style):issues.append(f'Scene {i+1}: unknown visual style {style}')
+            elif style in CUTOUT_STYLES and s.get('footage')!='cutout':issues.append(f'Scene {i+1}: {style} needs the prepared cutout, not {s.get("footage") or "another source"}')
             else:r['visual_styles'][style]=r['visual_styles'].get(style,0)+1
     r.update({'visual_direction_version':10,'style_audit':'passed' if not issues else 'failed'})
     write(p/'director-audit.json',r);print(json.dumps(r,ensure_ascii=False));return not issues

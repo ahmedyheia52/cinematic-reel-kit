@@ -1,11 +1,32 @@
-"""V10 semantic visual-style direction. Deterministic offline hints only; host-authored semantic plan remains authoritative."""
+"""V10.2 semantic visual-style direction. Deterministic offline hints only; host-authored semantic plan remains authoritative.
+
+V10.2 adds `editorial_portrait`: the speaker's real prepared cutout masked into
+a filled accent disc with measured ticks on its circumference, a thin lead-in
+caption above one large accent sentence, and every colour taken from the scene
+palette. It needs prepared cutout masks, so the offline selector never picks it;
+a host Director selects it explicitly for a beat that uses footage `cutout`."""
 from __future__ import annotations
 import re
 
-STYLES={'cinematic_3d','editorial_motion','infographic_motion','speaker_focus','hybrid'}
+STYLES={'cinematic_3d','editorial_motion','editorial_portrait','infographic_motion','speaker_focus','hybrid'}
+# Styles printed on the light page rather than the dark one.
+PAGE_STYLES={'editorial_motion','editorial_portrait','infographic_motion'}
+# Styles that cannot exist without the prepared cutout masks from prep_footage.
+CUTOUT_STYLES={'editorial_portrait'}
+# Logical head top and disc geometry shared with engine/editorial-portrait.js.
+PORTRAIT_HEAD_TOP=1080
+PORTRAIT_RADIUS_RATIO=0.38
+
+def portrait_zone(top=238,width=1080,head_top=PORTRAIT_HEAD_TOP):
+    """Caption band for a portrait scene: the top of the frame down to the disc,
+    with room for the disc edge and its ticks. Exact integers, no guessing."""
+    disc_top=round(head_top+PORTRAIT_RADIUS_RATIO*width*0.72-PORTRAIT_RADIUS_RATIO*width)
+    return {'x':84,'y':top,'w':912,'h':max(190,min(640,disc_top-top-96))}
 EDITORIAL_PALETTE={'cream':'#F2EBDD','red':'#C8102E','burgundy':'#3A0714','ink':'#171416','muted':'#B9AE9C'}
 
 # Signals are deliberately broad, multilingual, and explainable. They do not claim emotion recognition.
+# editorial_portrait is deliberately absent: it requires prepared cutout masks,
+# so only an explicit host decision may select it.
 SIGNALS={
  'editorial_motion':('سنة سنين سنوات تاريخ قبل بعد قصة حكاية مثال يعني تخيل اسأل سؤال حقيقة رقم ترتيب مرحلة','year years history before after story example imagine question fact number order stage'),
  'infographic_motion':('نسبة عدد أرقام رقم قياس مقارنة أكثر أقل ضعف نصف أول ثاني ثالث خطوات مراحل مستوى','percent number figures measure compare more less double half first second third steps stages level'),

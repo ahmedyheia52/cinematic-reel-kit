@@ -1,7 +1,7 @@
 # V9.2 bootstrap and precedence — READ FIRST
 
 This is the canonical master prompt for every new reel. The filename is retained
-for compatibility with V9.1. The current package is V9.2.
+for compatibility with V9.1. The current package is V10.2 (V10.2 adds the `editorial_portrait` visual style).
 The current repository, its actual CLI/schema and the current SKILL.md override
 stale examples in this document. Higher-priority host/user safety instructions
 and an explicit user request for this particular video still apply.

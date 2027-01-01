@@ -3,7 +3,7 @@ name: cinematic-reel-kit
 description: Autonomously makes a cinematic 9:16 reel from an uploaded talking video, Arabic or English, with auditable multi-engine word-synced captions, meaning-led 3D storytelling, camera cuts, transitions and clean voice. Use for "اعمل ريل", "اعمل الفيديو ده ريل سينمائي", "منتج الفيديو", "make a reel", or a scholar's talk sent with a request for a premium edit. No design questionnaire.
 ---
 
-# Cinematic Reel Kit V9.2 — repository-first policy gate, official pipeline enforcement, manual transcript alignment and Instinct 2GB cinematic rendering
+# Cinematic Reel Kit V10.2 — repository-first policy gate, official pipeline enforcement, manual transcript alignment, Instinct 2GB cinematic rendering and the editorial portrait style
 
 **One uploaded talking clip + "اعمل ريل" = one finished vertical MP4 and cover.** You, the host assistant, are the director. Analyze, choose, execute, visually review and correct; do not make the user design the reel. Do not ask about brand, prop, cut, camera, palette or soundtrack unless they specifically want a choice. Use an actual supplied/saved brand if available; otherwise select a coherent palette and no invented logo or CTA. The laptop version is available on request, not a default render. Reply in the user's language.
 

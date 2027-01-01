@@ -9,10 +9,25 @@ V10 adds a style vocabulary to the existing official Director and renderer. It i
 - `infographic_motion`: data, comparison, sequence, ruler, wave and diagram-led visual explanation.
 - `speaker_focus`: source-video-led framing; existing full/card/cutout safety checks still apply.
 - `hybrid`: a deliberate combination, rendered as a lightweight editorial overlay with the selected existing scene foundation.
+- `editorial_portrait` (V10.2): the speaker's real prepared cutout clipped into a filled accent disc, with measured ticks on that disc's own circumference and a two-tier caption. It requires footage `cutout`; the offline selector never chooses it.
 
 ## Direction contract
 
 Each Director beat may specify `visualStyle`. If omitted, the offline selector scores transparent lexical/context signals and chooses conservatively. The offline selector is a deterministic heuristic, not a semantic model or emotion detector. The host semantic Director may author `visualStyle` explicitly after interpreting the complete spoken context. Editorial Motion is not a default and is not forced on neutral beats. Style selection may consider meaning, mood, pacing, purpose and continuity; scores and reason are written to `director-decisions.json`, `project.json.visualDirection`, and `director-audit.json`.
+
+## V10.2 editorial portrait (`editorial_portrait`)
+
+One graphic idea, and every mark on it wraps something real:
+
+- **Circular portrait.** The prepared RGBA cutout from `prep_footage.py --cutout` is drawn inside a full circular clip path over a filled accent disc. The disc is the portrait's backing, not decoration. Radius is 0.38 × frame width; the centre follows the measured head from `head.json`, clamped so the whole disc stays in frame.
+- **Measured ticks.** 72 ticks on the disc's own circumference, one every 5°, every sixth major. Two fixed lengths (20 px, 38 px) and two widths (3, 5); they start 6 px outside the edge. Regular by construction, not scattered.
+- **Two-tier caption.** Inside each caption group the last line is the sentence: 1.42× size, weight 900, palette accent. Lines above it are the lead-in: 0.58× size, weight 400, ink. Only size, weight and colour change; the spoken words, their order and their timings are untouched.
+- **Palette only.** The disc, the ticks and the accent sentence take `accent`, `cream` and `ink` from the scene palette. `engine/editorial-portrait.js` contains no colour literal. `scripts/palette_from_video.py` samples the source's own colours so the palette can come from the video: `brand.py PROJECT --colors "$(palette_from_video.py PROJECT --json | jq -r .colors)"`.
+- **No empty shape.** The style draws no free-floating circle, rectangle, arc, dot or ruler, no top rail and no ghost word behind the speaker. The editorial-motion ornament layer is not drawn for this style.
+
+Compilation: a beat selects it explicitly with `"visualStyle":"editorial_portrait"` and `"footage":"cutout"`. `compile` writes `headTop` and the measured `captionZone` above the disc, and `audit` rejects the style on a scene that has lost its cutout. Scene `INFO` warns the same way. A scene whose prepared masks are missing is repaired to `card` by QC and then fails the audit, which is deliberate: the style cannot be claimed without the real mask.
+
+Tests: `node tests/test_editorial_portrait_v102.mjs` (geometry, ticks, mask, palette use, no ornament layer, engine contract) and `python3 -m unittest tests.test_visual_styles_v102` (registration, conservative selector, compile/audit, rejection without cutout, existing styles unchanged).
 
 ## Rendering
 

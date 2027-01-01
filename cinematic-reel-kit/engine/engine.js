@@ -12,6 +12,7 @@ import {hasCard,cardGeometry,drawFramedCard,cardTransitionNeedsCut} from './edit
 import {renderProfile,rasterSize,surface} from './render-profiles.js';
 import {RenderLRU,memoryProfile,releaseCanvas} from './render-memory.js';
 import {editorial as drawEditorialMotion} from './editorial-motion.js';
+import {STYLE as PORTRAIT_STYLE,HEAD_TOP as PORTRAIT_HEAD_TOP,portraitGeometry,portraitScale,headExtent,drawDisc,drawTicks,clipPortrait} from './editorial-portrait.js';
 const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
 const COLOR_V7=J.paletteMode==='auto_scene'||J.paletteMode==='brand'||J.editing?.version>=7||J.visualStyle==='cinematic_world';
@@ -67,10 +68,20 @@ function order(ws,rtl){const k=ws.map(w=>AR.test(w.t)?'a':LAT.test(w.t)?'l':/\d/
 const adaptive=sc=>J.typography?.mode==='adaptive'&&!sc.cover&&!sc.outro&&(sc.lines||[]).length>0&&(sc.lines||[]).every(l=>l.typography===9);
 function adaptiveGroups(sc){
  const groups=new Map(),preset=typographyPreset(sc.typographyStyle,sc._index??0);X.save();X.textAlign='center';X.textBaseline='alphabetic';
- for(const l of sc.lines){
+ // V10.2 portrait captions read as a thin lead-in line and one large accent
+ // sentence. The hierarchy is per caption group: inside a group the last line
+ // is the sentence, anything above it is the lead-in.
+ const portrait=sc.visualStyle===PORTRAIT_STYLE;
+ for(const [li,l] of sc.lines.entries()){
+  const tier=portrait?((sc.lines[li+1]?.group===l.group)?'kicker':'sentence'):null;
   const size=l.s||112,ws=l.t.trim().split(/\s+/).map((q,i)=>{
    const at=q.lastIndexOf('@'),t=(at<0?q:q.slice(0,at)).replaceAll('_',' ').replaceAll('＠','@').replaceAll('＿','_'),focus=l.emphasis===i;
-   const {px,font,weight,accent,reveal,pulse}=wordTypography(preset,focus,t,size,J.keyFont==='brand');
+   let {px,font,weight,accent,reveal,pulse}=wordTypography(preset,focus,t,size,J.keyFont==='brand');
+   // V10.2 editorial portrait hierarchy: a thin lead-in line above one large
+   // accent sentence. Only size, weight and the palette accent change; the
+   // spoken words, their order and their timings are untouched.
+   if(tier==='kicker'){px=Math.round(px*.58);weight=400;accent=false;reveal=Math.max(reveal,.11)}
+   else if(tier==='sentence'){px=Math.round(px*1.42);weight=900;accent=true}
    X.direction=AR.test(t)?'rtl':'ltr';X.font=weight+' '+px+'px '+font+', Cairo';const m=X.measureText(t);
    // Symmetric ink-safe advance with space for a very small focus pulse.
    const w=Math.max(m.width,2*Math.max(m.actualBoundingBoxLeft,m.actualBoundingBoxRight))*(focus?1.035:1);
@@ -136,7 +147,12 @@ function drawAdaptive(g,sc,t){
    const w=l.ws[i],mid=x+sg*w.w*k/2;x+=sg*(w.w+l.gap)*k;
    if(t<w.at)continue;
    const age=t-w.at,p=cl(age/w.reveal),ease=1-(1-p)**3,pulse=1+w.pulse*Math.sin(Math.PI*cl(age/.42));
-   g.save();g.globalAlpha=alpha*ease;g.direction=AR.test(w.t)?'rtl':'ltr';g.font=w.weight+' '+(w.px*k)+'px '+w.font+', Cairo';const preferred=w.accent?accent.text:normal.text;g.fillStyle=pixelInk(g,mid-w.w*k/2,l.y-w.up*k,w.w*k,(w.up+w.dn)*k,[preferred,accent.text,normal.text,theme.light,theme.cream,theme.ink,'#FFFFFF','#000000']);
+   g.save();g.globalAlpha=alpha*ease;g.direction=AR.test(w.t)?'rtl':'ltr';g.font=w.weight+' '+(w.px*k)+'px '+w.font+', Cairo';const preferred=w.accent?accent.text:normal.text,box=[mid-w.w*k/2,l.y-w.up*k,w.w*k,(w.up+w.dn)*k],cand=[preferred,accent.text,normal.text,theme.light,theme.cream,theme.ink,'#FFFFFF','#000000'];
+   // The portrait style prints its accent sentence on the palette's own page
+   // colour, so the accent survives where it is legible; measured pixel ink
+   // still wins wherever the real pixels underneath cannot carry it.
+   const accentInk=w.accent&&sc.visualStyle===PORTRAIT_STYLE&&con(theme.accent,theme.cream)>=4.5?theme.accent:null;
+   g.fillStyle=accentInk||pixelInk(g,box[0],box[1],box[2],box[3],cand);
    g.translate(mid,l.y+(1-ease)*5);g.scale(pulse,pulse);g.fillText(w.t,0,0);g.restore();
   }
  }g.restore();
@@ -169,7 +185,35 @@ function card(g,b,u,m,sc,p=P){
  const z=(sc.speakerShot?1+(speakerMotion(sc.speakerShot,u,sc._e-sc._t).zoom-1)*.45:1+cl(u,0,6)*.008)*punch(sc,u);
  drawFramedCard(g,b,geo,CB,{e,o,z,backing:m=='color'?p.cream:back2(m,p),shadow:m=='dark'?ra(p.light,.35):'rgba(15,10,6,.42)',shadowY:m=='dark'?0:24,stroke:m=='dark'?ra(p.light,.7):'rgba(255,255,255,.75)'});
 }
-function cutout(g,b,n,u,m,sc,p=P){const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))],s=sc.scale||A.cutScale||1.18,top=sc.headTop||880;let ox=Math.min(0,Math.max(W-W*s,540-h[0]*s)),oy=Math.min(top-HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n??src(sc._t))))][1]*s,0+top);if(1920*s+oy<1920)oy=1920-1920*s;if(m!='dark'){g.fillStyle=m=='color'?p.cream:back2(m,p);g.beginPath();g.arc(ox+h[0]*s,oy+h[1]*s+400,Math.max(0,400*back((u+.12)/.5)),0,7);g.fill();g.drawImage(b,ox,oy,W*s,H*s)}else{const q=cutout.c||(cutout.c=layer(W,H)),z=q.getContext('2d');z.globalCompositeOperation='copy';z.drawImage(b,ox,oy,W*s,H*s);z.globalCompositeOperation='destination-in';const r=z.createLinearGradient(0,1500,0,1860);r.addColorStop(0,'#000');r.addColorStop(1,'rgba(0,0,0,0)');z.fillStyle=r;z.fillRect(0,0,W,H);g.drawImage(q,0,0,W,H)}}
+/* V10.2 editorial portrait: the real prepared cutout masked into a filled
+   accent disc, with measured ticks on that disc's own circumference. Nothing
+   decorative floats on its own: the disc holds the person, the ticks describe
+   the disc. Colours are the scene palette, never literals. */
+function portraitHeadWidth(b,headY){
+ try{
+  const cw=270,ch=480,c=document.createElement('canvas');c.width=cw;c.height=ch;
+  const q=c.getContext('2d',{willReadFrequently:true});q.clearRect(0,0,cw,ch);q.drawImage(b,0,0,cw,ch);
+  const r=headExtent(q.getImageData(0,0,cw,ch).data,cw,ch,headY,H);
+  return r.width?r.width*(W/cw):0;
+ }catch(_){return 0}
+}
+function portraitOf(sc,n,b){
+ if(sc._portrait)return sc._portrait;
+ const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))];
+ const headTop=Number.isFinite(sc.headTop)?sc.headTop:PORTRAIT_HEAD_TOP;
+ const geo=portraitGeometry({headTop,cx:h[0],W});
+ const s=portraitScale(portraitHeadWidth(b,h[1])||W*.19,geo.r,sc.portraitFill||.52);
+ sc._portrait={...geo,s,ox:geo.cx-h[0]*s,oy:geo.headTop-h[1]*s};
+ return sc._portrait;
+}
+function cutoutPortrait(g,b,n,sc,p){
+ const geo=portraitOf(sc,n,b);
+ drawDisc(g,geo,p);
+ clipPortrait(g,geo,()=>{g.imageSmoothingQuality='high';g.drawImage(b,geo.ox,geo.oy,W*geo.s,H*geo.s)});
+ drawTicks(g,geo,p,{count:sc.portraitTicks||72,major:sc.portraitMajor||6});
+}
+function cutout(g,b,n,u,m,sc,p=P){
+ if(sc.visualStyle===PORTRAIT_STYLE){cutoutPortrait(g,b,n,sc,p);return}const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))],s=sc.scale||A.cutScale||1.18,top=sc.headTop||880;let ox=Math.min(0,Math.max(W-W*s,540-h[0]*s)),oy=Math.min(top-HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n??src(sc._t))))][1]*s,0+top);if(1920*s+oy<1920)oy=1920-1920*s;if(m!='dark'){g.fillStyle=m=='color'?p.cream:back2(m,p);g.beginPath();g.arc(ox+h[0]*s,oy+h[1]*s+400,Math.max(0,400*back((u+.12)/.5)),0,7);g.fill();g.drawImage(b,ox,oy,W*s,H*s)}else{const q=cutout.c||(cutout.c=layer(W,H)),z=q.getContext('2d');z.globalCompositeOperation='copy';z.drawImage(b,ox,oy,W*s,H*s);z.globalCompositeOperation='destination-in';const r=z.createLinearGradient(0,1500,0,1860);r.addColorStop(0,'#000');r.addColorStop(1,'rgba(0,0,0,0)');z.fillStyle=r;z.fillRect(0,0,W,H);g.drawImage(q,0,0,W,H)}}
 /* ---- props ---- */
 // V4: opt-in by a compiled autonomous project, or explicitly per scene.
 // V3/manual projects keep the original 75 implementations and framing.
@@ -361,7 +405,7 @@ window.INFO=SC.map((s,i)=>({i:i+1,grade:s.grade||WORLD_PROFILES[s.prop]?.grade||
   ...(s.prop&&s.broll?['invalid composite: two backgrounds']:[]),
   ...(s.broll&&s.footage&&!LAYOUTS.includes(s.composite)?['invalid composite: B-roll and footage without layout']:[]),
   ...(s.composite&&(!LAYOUTS.includes(s.composite)||!(s.broll||s.prop)||s.footage!==(s.composite==='speaker_cutout'?'cutout':'card'))?['invalid composite layout']:[]),
-  ...(s.overlay&&!OVERLAYS.includes(s.overlay)?['unknown overlay']:[]),...(!['cinematic_3d','editorial_motion','infographic_motion','speaker_focus','hybrid'].includes(s.visualStyle||'cinematic_3d')?['unknown visual style']:[]),
+  ...(s.overlay&&!OVERLAYS.includes(s.overlay)?['unknown overlay']:[]),...(!['cinematic_3d','editorial_motion','infographic_motion','speaker_focus','hybrid',PORTRAIT_STYLE].includes(s.visualStyle||'cinematic_3d')?['unknown visual style']:[]),...(s.visualStyle===PORTRAIT_STYLE&&s.footage!=='cutout'?['editorial_portrait needs the prepared cutout (prep_footage --cutout)']:[]),
   ...((s.cues||[]).some(c=>!Number.isFinite(c)||out(c)<s._t-.05||out(c)>=s._e)?['a cue is timed outside this scene']:[]),
   ...(s._l.L.flatMap(l=>l.ws).some(w=>!Number.isFinite(w.at)||w.at<s._t-.35||w.at>s._e)?['a word is timed outside this scene']:[])
 ]}));

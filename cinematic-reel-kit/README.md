@@ -1,5 +1,24 @@
-# Cinematic Reel Kit — V9.2
-**V9.1: Pipeline Enforcement & Manual Transcript Alignment.** Full repository archive, based on the corrected V9 build; public product version is now V9.2; V9.1 remains the inherited pipeline.
+# Cinematic Reel Kit — V10.2
+**V10.2: the editorial portrait style.** Full repository archive, based on the corrected V9 build and the V10 multi-style Director; V9.1 remains the inherited pipeline and V9.2 the policy gate.
+
+## V10.2: `editorial_portrait`
+
+A sixth visual style for the existing Director and renderer, reproducing the circular-portrait reference edit:
+
+- the speaker's **real prepared cutout** (`prep_footage.py --cutout`) is clipped into a **filled accent disc** — the portrait is inside the circle, not beside or behind it;
+- **measured ticks** sit on that disc's own circumference: 72 of them, one every 5°, every sixth major, two fixed lengths;
+- the **caption** is two tiers: a thin lead-in line above one large accent sentence;
+- **every colour comes from the palette** (the reel's palette, or one sampled from the video itself with `scripts/palette_from_video.py`). There is no fixed accent colour in the style's code;
+- **no empty shape**: no free-floating circle, rectangle, arc, dot or ruler, no top rail, no ghost word behind the speaker.
+
+Select it on a beat that has the cutout: `{"start":0,"end":7,"footage":"cutout","visualStyle":"editorial_portrait"}`. `compile` adds the disc's head position and the measured caption band above it, `audit` refuses the style without the real cutout, and `INFO` reports the same warning. Existing styles, `cinematic_3d`, the 3D worlds, transitions, V9 typography and pixel-aware caption ink are untouched. Tests: `node tests/test_editorial_portrait_v102.mjs`, `python3 -m unittest tests.test_visual_styles_v102 tests.test_palette_from_video_v102`. See [the V10.2 test report](V10.2-TEST-REPORT.md) and [the style contract](references/visual-direction-v10.md).
+
+Palette from the video itself:
+
+```bash
+python3 scripts/palette_from_video.py PROJECT            # prints accent, page and the --colors pair
+python3 scripts/brand.py PROJECT --colors "#AF162D,#E6DEDA"
+```
 
 ## V9.2: repository-first automatic policy loading
 **Do not send the master prompt with every video.** Install the full repository
@@ -111,6 +130,8 @@ Plan beats may set `cardPlacement` / `cardY` and `typographyStyle`, plus the exi
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 -m unittest tests.test_pipeline_v91 -v
 node tests/test_typography_v9.mjs
+node tests/test_editorial_portrait_v102.mjs
+python3 -m unittest tests.test_visual_styles_v102 tests.test_palette_from_video_v102 -v
 python3 tests/test_world_geometry.py
 # Real-browser card test (automatically skips only if browser launch is unavailable):
 python3 tests/test_card_browser_v9.py -v

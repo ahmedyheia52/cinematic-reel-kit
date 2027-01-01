@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from render_cache import atomic_json, digest
 
-REVISION='v10-multi-style-direction-1'
+REVISION='v10.2-editorial-portrait-1'
 class PipelineError(RuntimeError):pass
 
 def require_policy(p):
@@ -206,7 +206,7 @@ def write_report(p,stages=None):
              'official_final_renderer_completed':bool(final_events),'final_output_hash_verified':final_verified,
              'pipeline_bypass':False if director_ok and typography_ok and final_verified else None,
              'unresolved_segments':status.get('unresolved_indices',manual_fallback.get('unresolved_indices',[])),'guard_error':guard_error}
-    report={'version':'V9.2','revision':REVISION,'summary':summary,'events':events,'stages':stages or [],'artifacts':artifacts,
+    report={'version':'V10.2','revision':REVISION,'summary':summary,'events':events,'stages':stages or [],'artifacts':artifacts,
             'note':'Events are written after actual stage completion; absence is not success. This is runtime evidence, not a human visual/audio review.'}
     atomic_json(p/'pipeline-report.json',report);return report
 
