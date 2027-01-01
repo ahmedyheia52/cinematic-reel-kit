@@ -23,8 +23,8 @@ function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const A
    for(let i=0;i<7;i++){let a=i*Math.PI*2/7+p*.3;circle(g,540+Math.cos(a)*(r+65),890+Math.sin(a)*(r+65),3,RED,1,.75,true)}
  }
  if(kind==='infographic_motion'){
-   const base=1290;for(let i=0;i<5;i++){let amp=22+((i*13)%35),y=base+i*25;g.save();g.globalAlpha=.34;g.strokeStyle=i===2?RED:INK;g.lineWidth=1.4;g.beginPath();for(let x=0;x<=810;x+=8){let yy=y+Math.sin(x*.018+i*.7+p*4)*amp*(.3+p*.7);if(x===0)g.moveTo(135+x,yy);else g.lineTo(135+x,yy)}g.stroke();g.restore()}
-   const variant=s.infographic||'ruler';
+   const variant=['multiply','months','referent'].includes(s.infographic)?s.infographic:'ruler';
+   if(variant==="ruler"){const base=1290;for(let i=0;i<5;i++){let amp=22+((i*13)%35),y=base+i*25;g.save();g.globalAlpha=.34;g.strokeStyle=i===2?RED:INK;g.lineWidth=1.4;g.beginPath();for(let x=0;x<=810;x+=8){let yy=y+Math.sin(x*.018+i*.7+p*4)*amp*(.3+p*.7);if(x===0)g.moveTo(135+x,yy);else g.lineTo(135+x,yy)}g.stroke();g.restore()}}
    if(variant==='multiply'){
      // The same deed weighed in an ordinary month and in a sacred month: three, then three times three.
      const cx=540,pivotY=800,arm=372,tilt=0.19*ease(clamp(p/.65));
@@ -49,45 +49,52 @@ function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const A
        g.fillText('×٣',cx+arm-190,rY+112);g.restore()}
      for(let i=0;i<4;i++)line(g,150,1660+i*18,930,1660+i*18,AC,1,.14);
    }else if(variant==='months'){
-     // A sacred month means a great month: one month named twice, the second naming measured larger on the same baseline.
-     const grow=1+ease(clamp((p-.24)/.46))*.5,base=1015,small=170;
-     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.92;g.strokeStyle=INK_;g.lineWidth=3;
-     g.strokeRect(630,base-small,230,small);
-     g.fillStyle=INK_;g.font='700 40px Naskh, Cairo';g.fillText('حرام',745,base-62);g.restore();
-     const w=230*grow,h=small*grow,tx=356;
-     g.save();g.fillStyle=AC;g.globalAlpha=.94;g.fillRect(tx-w/2,base-h,w,h);g.restore();
-     g.save();g.direction='rtl';g.textAlign='center';g.fillStyle=CREAM_;g.font='700 '+Math.round(40*grow*.7+16)+'px Naskh, Cairo';g.fillText('عظيم',tx,base-h/2+20);g.restore();
-     line(g,tx+w/2+6,base-small,624,base-small,INK_,1,.3);
-     // the measure of the second naming, taken from the same baseline
-     g.save();g.strokeStyle=INK_;g.lineWidth=2;g.globalAlpha=.55;
-     line(g,tx-w/2-26,base,tx-w/2-26,base-h,INK_,2,.55);
-     line(g,tx-w/2-36,base,tx-w/2-16,base,INK_,2,.55);
-     line(g,tx-w/2-36,base-h,tx-w/2-16,base-h,INK_,2,.55);g.restore();
+     // A sacred month means a great month: one month named twice on one measured scale.
+     const grow=1+ease(clamp((p-.24)/.46))*1.9,base=1680,small=240,big=small*grow;
+     // the scale the second naming is read against
+     for(let i=0;i<=18;i++){const y=base-i*48,major=i%4===0;
+       line(g,140,y,140+(major?34:16),y,INK_,major?2.5:1.5,major?.6:.35)}
+     line(g,140,base,140,base-18*48,INK_,2,.5);
+     // the ordinary naming, sitting on the same baseline
+     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.92;g.strokeStyle=INK_;g.lineWidth=4;
+     g.strokeRect(700,base-small,260,small);
+     g.fillStyle=INK_;g.font='700 52px Naskh, Cairo';g.fillText('حرام',830,base-small/2+18);g.restore();
+     line(g,150,base-small,700,base-small,INK_,1.5,.35);
+     // the great naming, measured against it
+     g.save();g.fillStyle=AC;g.globalAlpha=.94;g.fillRect(260,base-big,260,big);g.restore();
+     g.save();g.direction='rtl';g.textAlign='center';g.fillStyle=CREAM_;g.font='700 '+Math.round(48+(big-small)/small*26)+'px Naskh, Cairo';
+     g.fillText('عظيم',390,base-big/2+22);g.restore();
+     line(g,150,base-big,260,base-big,AC,2,.6);
+     line(g,260,base-big,520,base-big,AC,1,.25);
      const a=ease(clamp((p-.12)/.26));
-     if(a>0){const x1=624,x2=tx+w/2+18;
-       line(g,x1,base-small/2,x2,base-small/2,AC,5,.95*a);
-       line(g,x2,base-small/2,x2+26,base-small/2-20,AC,5,.95*a);
-       line(g,x2,base-small/2,x2+26,base-small/2+20,AC,5,.95*a)}
+     if(a>0){const x1=690,x2=578;
+       line(g,x1,base-small/2,x2,base-small/2,AC,6,.95*a);
+       line(g,x2,base-small/2,x2+30,base-small/2-24,AC,6,.95*a);
+       line(g,x2,base-small/2,x2+30,base-small/2+24,AC,6,.95*a)}
    }else if(variant==='referent'){
-     // The pronoun in its own clause, followed to what it refers to, with the reading that says so.
-     const clause='فلا تظلموا فيهن',word='فيهن',font='400 54px Naskh, Cairo';
-     let total=clause.length*24,span=word.length*24;
+     // The pronoun in its own clause, followed to the four months it refers to, with the reading that says so.
+     const clause='فلا تظلموا فيهن',word='فيهن',font='400 66px Naskh, Cairo';
+     let total=clause.length*28,span=word.length*30;
      try{g.save();g.font=font;total=g.measureText(clause).width;span=g.measureText(word).width;g.restore()}catch(e){}
-     const right=880,x0=right-total,by=866,mid=x0+span/2,k=ease(clamp(p/.5));
-     g.save();g.direction='rtl';g.textAlign='right';g.fillStyle=INK_;g.globalAlpha=.94;g.font=font;g.fillText(clause,right,846);g.restore();
-     g.save();g.strokeStyle=AC;g.lineWidth=3;g.globalAlpha=.9*k;
-     line(g,x0+8,by,x0+span-8,by,AC,3,.9*k);
-     line(g,x0+8,by,x0+8,by+14,AC,3,.9*k);line(g,x0+span-8,by,x0+span-8,by+14,AC,3,.9*k);
-     line(g,mid,by+14,mid,by+62,AC,3,.9*k);g.restore();
-     circle(g,mid,by+62,7,AC,1,.9*k,true);
-     g.save();g.direction='rtl';g.textAlign='center';g.fillStyle=AC;g.globalAlpha=.97*k;g.font='700 46px Naskh, Cairo';
-     g.fillText('الأشهر الحرم',mid,by+126);
-     g.globalAlpha=.72*k;g.fillStyle=INK_;g.font='400 28px Naskh, Cairo';g.fillText('أربعة حرم',mid,by+170);g.restore();
-     line(g,300,1122,780,1122,INK_,1,.22*k);
-     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.72*k;g.fillStyle=INK_;g.font='400 28px Naskh, Cairo';
-     g.fillText('قول بعض المفسرين',540,1170);g.restore();
+     const right=960,x0=right-total,by=1000,mid=x0+span/2,k=ease(clamp(p/.5));
+     g.save();g.direction='rtl';g.textAlign='right';g.fillStyle=INK_;g.globalAlpha=.94;g.font=font;g.fillText(clause,right,974);g.restore();
+     // the bracket sits under the pronoun only
+     g.save();g.strokeStyle=AC;g.lineWidth=4;g.globalAlpha=.9*k;
+     line(g,x0+10,by,x0+span-10,by,AC,4,.9*k);
+     line(g,x0+10,by,x0+10,by+20,AC,4,.9*k);line(g,x0+span-10,by,x0+span-10,by+20,AC,4,.9*k);
+     line(g,mid,by+20,mid,by+150,AC,4,.9*k);g.restore();
+     circle(g,mid,by+150,9,AC,1,.9*k,true);
+     // what the pronoun holds: the four sacred months
+     g.save();g.direction='rtl';g.textAlign='center';g.fillStyle=INK_;g.globalAlpha=.97*k;g.font='700 64px Naskh, Cairo';
+     g.fillText('الأشهر الحرم',mid,by+236);g.restore();
+     for(let i=0;i<4;i++){g.save();g.fillStyle=AC;g.globalAlpha=.92*k;g.fillRect(mid-96+i*52,by+266,34,34);g.restore()}
+     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.75*k;g.fillStyle=INK_;g.font='400 34px Naskh, Cairo';
+     g.fillText('أربعة حرم',mid,by+372);g.restore();
+     line(g,150,1580,930,1580,INK_,1.5,.22*k);
+     g.save();g.direction='rtl';g.textAlign='center';g.globalAlpha=.75*k;g.fillStyle=INK_;g.font='400 34px Naskh, Cairo';
+     g.fillText('قول بعض المفسرين',540,1636);g.restore();
    }
-   ruler(g,135,1510,810,p,INK_);
+   if(variant==="ruler")ruler(g,135,1510,810,p,INK_);
  }
  if(kind==='editorial_motion')dots(g,p);
  g.restore();

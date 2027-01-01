@@ -34,7 +34,7 @@ test('each infographic composition draws its own graphic',()=>{
   assert.ok(multiply.filter(x=>x==='arc').length>=12);   // three dots against nine, same deed
   assert.ok(multiply.filter(x=>x==='text').length>=4);   // both pans are named, and the multiplier
   assert.ok(months.filter(x=>x==='rect').length>=2);     // two month tiles: sacred, then great
-  assert.equal(referent.filter(x=>x==='rect').length,0); // the clause is set in type, no tiles
+  assert.equal(referent.filter(x=>x==='rect').length,4); // the four sacred months the pronoun holds
   assert.ok(referent.filter(x=>x==='text').length>=3);   // pronoun, its referent, the attribution
   assert.notEqual(months.length,ruler.length);
 });
