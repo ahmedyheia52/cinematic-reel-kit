@@ -21,8 +21,18 @@ if wide and not a.crop: nw=int(ch*9/16)//2*2;cx=int(np.clip(a.focus*W-nw/2,0,W-n
 fw=1080;fh=round(1080*ch/cw/2)*2;d=a.denoise;tone="zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p," if i["hdr"] else ""
 vf=f"{tone}fps={A['fpsFrac']},"+(f"hqdn3d={2.5*d}:{2*d}:{6*d}:{6*d}," if d>0 else "")+f"crop={cw}:{ch}:{cx}:{cy}"
 if a.preview: sel="+".join(f"eq(n,{int(n)})" for n in np.linspace(.08,.92,6)*A["frames"]);vf+=f",select='{sel}'"
-v=subprocess.Popen(bounded_cmd(["ffmpeg","-v","error","-i",f,"-vf",vf,*passthrough(),"-f","rawvideo","-pix_fmt","bgr24","-"]),stdout=subprocess.PIPE)
-q=f"{p}/{'prev' if a.preview else 'q'}";shutil.rmtree(q,ignore_errors=True);os.makedirs(q)
+RESUME=bool(a.cutout and not a.preview and os.environ.get("REELKIT_CUTOUT_RESUME")=="1")
+start=0
+if RESUME and os.path.isdir(f"{p}/p"):
+    import glob as _glob
+    done={int(os.path.basename(z)[:-5]) for z in _glob.glob(f"{p}/p/*.webp") if os.path.basename(z)[:-5].isdigit()}
+    while start in done: start+=1
+_fps=float(A.get("fps") or 30)
+seek=["-ss",f"{start/_fps:.6f}"] if start else []
+v=subprocess.Popen(bounded_cmd(["ffmpeg","-v","error",*seek,"-i",f,"-vf",vf,*passthrough(),"-f","rawvideo","-pix_fmt","bgr24","-"]),stdout=subprocess.PIPE)
+q=f"{p}/{'prev' if a.preview else 'q'}"
+if not RESUME:shutil.rmtree(q,ignore_errors=True)
+os.makedirs(q,exist_ok=True)
 if a.scan:
     P=64;L=ch+2*P;fr=np.fft.rfftfreq(L);no=np.ones_like(fr)
     for h in(1,2,3):
@@ -32,8 +42,14 @@ x=np.arange(256)/255.;l=a.lift;lut=np.clip(np.interp(x,[0,.06,.18,.35,.55,.75,1]
 if a.caption: qx,qy,qw,qh=map(int,a.caption.split(","));qx-=cx;qy-=cy
 sess=None
 if a.cutout and not a.preview:
-    import onnxruntime as ort;from PIL import Image;so=ort.SessionOptions();so.intra_op_num_threads=RUNTIME["cpu_threads"];so.inter_op_num_threads=1;sess=ort.InferenceSession(f"{MODELS}/person.onnx",so,providers=["CPUExecutionProvider"]);rec=[np.zeros((1,1,1,1),np.float32)]*4;hd=[];shutil.rmtree(f"{p}/p",ignore_errors=True);os.makedirs(f"{p}/p")
-n=0
+    import onnxruntime as ort;from PIL import Image;so=ort.SessionOptions();so.intra_op_num_threads=RUNTIME["cpu_threads"];so.inter_op_num_threads=1;sess=ort.InferenceSession(f"{MODELS}/person.onnx",so,providers=["CPUExecutionProvider"]);rec=[np.zeros((1,1,1,1),np.float32)]*4;hd=[]
+    if RESUME:
+        os.makedirs(f"{p}/p",exist_ok=True)
+        if os.path.isfile(f"{p}/head.json"):
+            hd=[[float(q[0]),float(q[1])] for q in json.load(open(f"{p}/head.json"))]
+    else:
+        shutil.rmtree(f"{p}/p",ignore_errors=True);os.makedirs(f"{p}/p")
+n=start
 while True:
     b=v.stdout.read(cw*ch*3)
     if len(b)<cw*ch*3: break
@@ -98,6 +114,8 @@ while True:
         R=np.zeros((1920,1080),np.uint8);R[:h]=al[:h];rows=np.where((R>128).sum(1)>40)[0]
         if len(rows): t=rows[0];xs=np.where((R[t:t+130]>128).any(0))[0];hd.append((float(xs.mean()),float(t)))
         else: hd.append(hd[-1] if hd else (540.,500.))
+        try:json.dump([[float(q[0]),float(q[1])] for q in hd],open(f"{p}/head.json","w"))
+        except Exception:pass
         Y3=cv2.cvtColor(F,cv2.COLOR_BGR2GRAY) if (j.get("cutoutBW",True) and not a.color and not j.get("cutoutColor")) else None;Image.fromarray(np.dstack([Y3]*3+[R]) if Y3 is not None else np.dstack([F[...,::-1],R]),"RGBA").save(f"{p}/p/{n}.webp",quality=88,method=0)
     n+=1
 v.stdout.close()

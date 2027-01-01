@@ -91,6 +91,8 @@ python3 scripts/pipeline_guard.py PROJECT report
 REELKIT_CHUNK_SECONDS=1 python3 scripts/render.py PROJECT final PROJECT/reel.mp4 --workers auto
 ```
 
+`REELKIT_CUTOUT_RESUME=1` makes `prep_footage.py --cutout` resumable. It keeps the mattes already written to `p/`, restores the saved head positions from `head.json` and continues from the first missing frame instead of starting over, so a cutout pass that is interrupted by a short command window can accumulate across runs. Unset, the pass wipes and rebuilds the mattes exactly as before. The matting model carries state between frames, so a resumed pass restarts that state at the resume point: the first frames after a resume can differ slightly from one uninterrupted run. Keep the same `--color`/`--clean` flags on every resume, since the prepared assets and `cutout-meta.json` must describe the same pass.
+
 `make_reel.py` remains an unattended **offline heuristic** fallback, not a substitute for the host's semantic directing/visual review. Existing projects with genuinely timestamped `words.json` but no V9.1 provenance can be explicitly migrated (no timing invented): `python3 scripts/pipeline_guard.py PROJECT import-words --words existing-words.json`, then recompile Director. Old direct/manual renderer projects must be recompiled through Director; no silent legacy bypass is provided.
 
 ## Inherited corrected V9: adaptive card placement + Arabic typography
