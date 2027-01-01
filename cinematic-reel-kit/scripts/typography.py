@@ -72,9 +72,11 @@ def caption_lines(rows,a,b,beat,encode,pauses=(),scene_end=None):
             # compiles in the accent role, which carries the larger display face and
             # the accent ink. Leaving an explicit size on the line would pin it to the
             # mid size and silently lose the emphasis.
+            # The role supplies the size: mid is 165 and accent 235 in the upstream
+            # ladder. Pinning a size here is what made every caption smaller than the
+            # source and flattened the ladder.
             line={'t':' '.join(encode(r) for r in rows[x:y]),'role':'accent' if hit else 'mid','group':g,'motion':'quiet_reveal',
                   'typography':9,'emphasis':focus-x if hit else None}
-            if not hit:line['s']=112
             if off is not None:line['out']=round(off,3)
             result.append(line)
     return result
