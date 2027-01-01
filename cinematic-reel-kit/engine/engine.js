@@ -159,7 +159,7 @@ function drawTwoTier(g,sc,t){
  // Size the block from the display ink itself: measure the final font, then fit the
  // whole block (display ink + gap + lead stack) between the zone top and the card.
  const gap0=Math.round(Math.max(26,fs*.22));
- const leadSizes0=lead.map(l=>Math.round(Math.max(36,Math.min(54,l.s*.66))));
+ const leadSizes0=lead.map(l=>Math.round(Math.max(58,Math.min(76,l.s*.8))));
  const cardTop=sc._card?sc._card.rect.y-16:Infinity;
  // Graphic scenes draw their composition inside the caption zone, so the block goes
  // above it; card scenes stop above the card; everything else fills its band.
@@ -191,6 +191,9 @@ function drawTwoTier(g,sc,t){
   const lage=Math.max(0,t-(ld.ws[0]&&ld.ws[0].at!=null?ld.ws[0].at:t0));
   const p=Math.min(1,lage/.22);
   if(p<=0)continue;
+  // A caption line is on screen only for its own spoken span: the pulse clears the
+  // line that came before it, so a scene never stacks five or six lines at once.
+  if(ld.off!=null&&t>ld.off)continue;
   g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';
   g.font=`600 ${lfs}px Cairo, Naskh`;
   g.globalAlpha=p;g.fillStyle=sc.bg==='cream'?'rgba(30,22,14,.9)':'rgba(255,255,255,.95)';
