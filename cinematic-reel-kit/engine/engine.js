@@ -140,6 +140,27 @@ function kashidaFit(g,text,font,target){
  return out.join('');
 }
 const emphOf=L=>(L||[]).find(l=>String(l.role||'').startsWith('emph'));
+/* The display tier has to be readable on the picture it lands on, not just in the
+   palette: sample the pixels actually behind the word and fall back to a light or
+   dark ink when the palette accent cannot carry enough contrast. */
+function relLum(r,g,b){const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)}
+function ratio(a,b){const hi=Math.max(a,b),lo=Math.min(a,b);return (hi+.05)/(lo+.05)}
+function bgLum(g,x0,y0,w,h){
+ let sum=0,n=0;
+ for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+  const x=Math.round(x0+w*(i+.5)/5),y=Math.round(y0+h*(j+.5)/3);
+  if(x<0||y<0||x>=W||y>=H)continue;
+  try{const d=g.getImageData(x,y,1,1).data;sum+=relLum(d[0],d[1],d[2]);n++}catch(_){}
+ }
+ return n?sum/n:.5;
+}
+function contrastInk(g,x0,y0,w,h,accent){
+ const bg=bgLum(g,x0,y0,w,h);
+ const cands=[['accent',accent,relLum(...rgb(accent))],['light','#FFF7E6',relLum(255,247,230)],['dark','#14100B',relLum(20,16,11)]];
+ let best=cands[0],bestR=0;
+ for(const c of cands){const r=ratio(c[2],bg);if(r>bestR+.001){best=c;bestR=r}}
+ return {colour:best[1],ratio:+bestR.toFixed(2),bg:+bg.toFixed(3),pick:best[0]};
+}
 function drawTwoTier(g,sc,t){
  const L=sc._l&&sc._l.L;const disp=emphOf(L);if(!disp)return;
  const zone=(sc.captionZone&&sc.captionZone.h?sc.captionZone:sc._l.zone)||{x:84,y:TOP0,w:912,h:BOT0-TOP0};
@@ -201,19 +222,25 @@ function drawTwoTier(g,sc,t){
   g.fillText(ltxt,540,leadY);g.restore();
   leadY-=Math.round(lfs*1.35);
  }
+ let inkPick=null;
  if(showDisp){
  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';
  g.font=`700 ${fs2}px Ruqaa, Cairo`;
  if(blur>.4)g.filter=`blur(${blur}px)`;
  g.globalAlpha=alpha*ease;
+ const ramp=accentRamp(P,sc.bg==='cream');
+ // Contrast is measured against the picture under the word, then the tier picks
+ // whichever of accent / light / dark actually reads there.
+ const dispW=Math.min(maxW,Math.max(200,g.measureText(stretched).width||maxW));
+ inkPick=contrastInk(g,540-dispW/2,displayTop,dispW,Math.max(24,baseY-displayTop),ramp[0][0]);
  const grad=g.createLinearGradient(0,displayTop,0,baseY+desc);
- const ramp=accentRamp(P,sc.bg==='cream');for(const [c,o] of ramp)grad.addColorStop(o,c);
+ if(inkPick.pick==='accent'){for(const [c,o] of ramp)grad.addColorStop(o,c)}else{grad.addColorStop(0,inkPick.colour);grad.addColorStop(1,inkPick.colour)}
  g.shadowColor=sc.bg==='cream'?'rgba(90,54,10,.35)':'rgba(246,196,116,.55)';
  g.shadowBlur=sc.bg==='cream'?16:32;
  g.translate(540,baseY);g.scale(1.05-0.05*ease,1.05-0.05*ease);
  g.fillStyle=grad;g.fillText(stretched,0,0);g.restore();
  }
- sc._tier={top:Math.round(displayTop-asc*0),displayTop:Math.round(displayTop),baseY,asc:Math.round(asc),blockTop:Math.round(leadY),zone:{y:zone.y,h:zone.h},k:+k.toFixed(2)};
+ sc._tier={ink:inkPick,top:Math.round(displayTop-asc*0),displayTop:Math.round(displayTop),baseY,asc:Math.round(asc),blockTop:Math.round(leadY),zone:{y:zone.y,h:zone.h},k:+k.toFixed(2)};
 }
 /* ---- backgrounds ---- */
 const noise=[0,1,2,3].map(index=>{const n=mk(540,960),q=n.getContext('2d'),d=q.createImageData(540,960);let seed=7919+index*1777;for(let i=0;i<d.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0);return n}),BG=new RenderLRU(MEMORY.backgrounds,releaseCanvas);
