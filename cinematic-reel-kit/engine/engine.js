@@ -171,15 +171,22 @@ function drawDisplayCaption(g,sc,t,alpha){
   const chin=ht!=null?ht+0.34*H:null;
   baseY=chin!=null?Math.min(H-200,Math.max(Math.round(H*0.84),Math.round(chin+fs*1.15))):Math.round(H*0.84);
  }
- let leadY=baseY-Math.round(fs*.72);
- for(const ld of lead){
-  const ltxt=ld.ws.map(w=>w.t).join(' ');
-  const lfs=Math.round(cl(ld.s*.66,36,54));
+ // Stack the lead tier above the display ink, measured, never on it.
+ let displayTop=baseY-fs*.80;
+ try{g.save();g.font=font;const m=g.measureText(stretched);if(isFinite(m.actualBoundingBoxAscent)&&m.actualBoundingBoxAscent>0)displayTop=baseY-m.actualBoundingBoxAscent;g.restore()}catch(e){}
+ const leadSizes=lead.map(ld=>Math.round(cl(ld.s*.66,36,54)));
+ const gap=Math.round(Math.max(30,fs*.22));
+ const stackTop=Math.round(displayTop-gap)-(leadSizes.slice(1).reduce((a,x)=>a+Math.round(x*1.35),0));
+ if(stackTop<120){const shift=120-stackTop;baseY+=shift;displayTop+=shift}
+ let leadY=Math.round(displayTop-gap);
+ for(let li=0;li<lead.length;li++){
+  const ld=lead[li],ltxt=ld.ws.map(w=>w.t).join(' ');
+  const lfs=leadSizes[li];
   g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=`400 ${lfs}px Naskh, Cairo`;g.direction='rtl';
   g.globalAlpha=alpha*cl(age/.22);g.fillStyle='rgba(255,255,255,.95)';
   if(blur>.4)g.filter=`blur(${Math.max(0,blur-3)}px)`;
   g.fillText(ltxt,cx,leadY);g.restore();
-  leadY-=Math.round(lfs*1.15);
+  leadY-=Math.round(lfs*1.35);
  }
  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';g.font=font;
  if(blur>.4)g.filter=`blur(${blur}px)`;
