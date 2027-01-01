@@ -40,7 +40,7 @@ TRANSITIONS={'hard_cut','match_cut','soft_dissolve','dip_black','dip_color','lig
 SHOTS={'wide','medium','detail','hero','overhead','locked','push','pull','arc','reveal'} | NEW_SHOTS
 LIGHTS={'natural','low_key','hope','soft','silhouette'}
 MOODS={'reflection','tension','hope','story','prayer','emphasis','neutral'}
-INFOGRAPHICS={'ruler','multiply','months','referent'}
+INFOGRAPHICS={'ruler','multiply','months','referent','timeline','repeat','count'}
 CAPTION_TREATMENTS={'display'}
 MOTIONS={'classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace'} | NEW_TEXT
 PALETTES={
@@ -193,7 +193,7 @@ def check_plan(plan,rows,catalog,broll=None):
         a,e=b.get('start'),b.get('end')
         if type(a)!=int or type(e)!=int or a!=next_ or e<=a or e>n:die(f'Beat {i}: contiguous word ranges required; expected start {next_}')
         next_=e
-        nvisual=sum(bool(b.get(k)) for k in ('footage','textOnly','broll'))
+        nvisual=sum(bool(b.get(k)) for k in ('footage','textOnly','broll')) or (1 if b.get('infographic') else 0)
         composite=b.get('composite')
         if composite:
             if composite not in LAYOUTS or nvisual!=2 or not b.get('broll') or not b.get('footage') or b.get('textOnly'):die(f'Beat {i}: composite needs one background and speaker')
@@ -301,7 +301,16 @@ def compile_plan(p,j,rows,plan,footage):
             s['captionTreatment']=b['captionTreatment']
         if b.get('infographic'):
             if b['infographic'] not in INFOGRAPHICS:die(f'Beat {i}: unknown infographic composition {b["infographic"]}')
+            if 'composition' in b:
+                c=b['composition']
+                if not isinstance(c,dict):die(f'Beat {i}: composition must be an object')
+                if b['infographic']=='timeline':
+                    gs=c.get('groups')
+                    if not isinstance(gs,list) or len(gs)!=2 or any(not isinstance(x,dict) or type(x.get('count'))!=int or x['count']<1 or x['count']>40 for x in gs):die(f'Beat {i}: timeline needs two groups with a count of 1..40')
+                if b['infographic']=='count' and (type(c.get('count'))!=int or not 1<=c['count']<=40):die(f'Beat {i}: count needs an integer 1..40')
+                if b['infographic']=='repeat' and not (c.get('phrase') or c.get('qualifier')):die(f'Beat {i}: repeat needs a phrase or a qualifier')
             s['infographic']=b['infographic']
+            if 'composition' in b:s['composition']=b['composition']
 
         elif not prop and not source:s['textMotion']='fade'
         scenes.append(s);decision={'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing'),'visualStyle':visual_style,'styleReason':style_info['reason'],'styleScores':style_info['scores']};decisions.append(decision);style_decisions.append({'scene':i+1,'style':visual_style,'reason':style_info['reason'],'scores':style_info['scores']});previous=s
