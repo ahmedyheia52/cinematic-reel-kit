@@ -302,9 +302,9 @@ def compile_plan(p,j,rows,plan,footage):
         if b.get('visualStyle')=='illustration' or 'illustration' in b:
             ill=b.get('illustration')
             if not isinstance(ill,dict):die(f'Beat {i}: illustration must be an object')
-            if ill.get('place') not in ('doorway','bars','rain','lantern','room'):die(f'Beat {i}: illustration place must be doorway, bars, rain, lantern or room')
-            f=ill.get('figure') or {}
-            if f.get('state') and f['state'] not in ('stand','turn','gesture','walk'):die(f'Beat {i}: illustration figure state must be stand, turn, gesture or walk')
+            symbols=('threshold','door_ajar','window_bars','window_rain','lamp','stone','mark','scale','wall')
+            if ill.get('symbol') not in symbols:die(f'Beat {i}: illustration symbol must be one of {", ".join(symbols)}')
+            if 'figure' in ill:die(f'Beat {i}: the illustration style draws symbols, not characters')
             s['illustration']=ill
         if b.get('infographic'):
             if b['infographic'] not in INFOGRAPHICS:die(f'Beat {i}: unknown infographic composition {b["infographic"]}')

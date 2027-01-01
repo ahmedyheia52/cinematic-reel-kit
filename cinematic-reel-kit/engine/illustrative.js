@@ -1,122 +1,149 @@
-// V11 drawn illustration layer: a figure in a place, canvas 2D only.
-// A scene supplies what it needs; the same code draws a different place and a
-// different action for a different sentence.
+// V11 drawn symbol layer: a symbolic thing in a dark room, canvas 2D only.
+// A scene names its symbol, where it sits and when its light comes up; the
+// same code draws a different thing for a different sentence.
 const CL=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const EASE=t=>{t=CL(t);return t*t*(3-2*t)};
-const INK='#171310',WALL='#2b211a',WALL2='#1d1611',FLOOR='#241a14',FLOOR2='#170f0b';
-const THOBE='#efe6cf',THOBE_SH='#d8cdb4',BISHT='#2f5d3a',BISHT_SH='#234a2c',SKIN='#e6c49c',SKIN_SH='#cfa87e';
-const WARM='#f4d79a',WARML='#ffecc4',COLD='#b9cbd8';
+const DARKP={wall:'#2b211a',wall2:'#1d1611',floor:'#241a14',floor2:'#170f0b',dark:'#120d0a',light:'#f4d79a',lightl:'#ffecc4',stone:'#4a4038',stonehi:'#6b5f54',ink:'#171310',vig:.66,gk:1};
+const LIGHTP={wall:'#efe6d4',wall2:'#ded2bc',floor:'#e4d8c2',floor2:'#cfc0a6',dark:'#b9a98e',light:'#b8791f',lightl:'#d99a3c',stone:'#6b5f54',stonehi:'#8a7d6f',ink:'#1a1512',vig:.34,gk:.5};
+const P0=DARKP; let PAL0=DARKP;
+const COLD='#b9cbd8';
+
+export const SYMBOLS=['threshold','door_ajar','window_bars','window_rain','lamp','stone','mark','scale','wall'];
+
 function rect(g,x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
 function ell(g,x,y,rx,ry,c,a=1){g.save();g.globalAlpha*=a;g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();g.restore()}
-function glow(g,x,y,r,c,a){if(a<=.002)return;g.save();g.globalCompositeOperation='screen';const q=g.createRadialGradient(x,y,r*.05,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');g.globalAlpha*=a;g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2);g.restore()}
-function spill(g,cx,y,w,h,color,a){g.save();g.globalCompositeOperation='screen';g.globalAlpha*=a;const q=g.createLinearGradient(0,y,0,y+h);q.addColorStop(0,color);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.moveTo(cx-w*.16,y);g.lineTo(cx+w*.16,y);g.lineTo(cx+w*.62,y+h);g.lineTo(cx-w*.62,y+h);g.closePath();g.fill();g.restore()}
-
-// One figure: thobe, bisht with wide sleeves, head with no features.
-function figure(g,x,y,h,opt={}){
-  const face=opt.facing||'front',walk=opt.walk||0,arm=opt.arm||0,sway=opt.sway||0,turn=opt.turn??1;
-  const w=h*.215;
-  g.save();g.translate(x,y);g.scale(turn,1);
-  // feet and legs
-  const legX=w*.16,legTop=-h*.40,legW=w*.17;
-  g.fillStyle=THOBE_SH;
-  for(const s of [-1,1]){
-    const lift=walk?Math.max(0,Math.sin((walk+s*.5)*Math.PI*2))*h*.03:0;
-    g.beginPath();g.moveTo(s*legX-legW*.5,legTop);g.lineTo(s*legX+legW*.5,legTop);g.lineTo(s*legX+legW*.55,-lift);g.lineTo(s*legX-legW*.55,-lift);g.closePath();g.fill();
-    g.fillStyle=INK;g.fillRect(s*legX-legW*.6,-lift-h*.018,legW*1.2,h*.018);g.fillStyle=THOBE_SH;
-  }
-  // thobe: long panel to the floor
-  g.fillStyle=THOBE;g.beginPath();
-  g.moveTo(-w*.42,-h*.44);g.lineTo(w*.42,-h*.44);g.lineTo(w*.56,-h*.02);g.lineTo(-w*.56,-h*.02);g.closePath();g.fill();
-  g.fillStyle=THOBE_SH;g.beginPath();g.moveTo(-w*.10,-h*.44);g.lineTo(w*.02,-h*.44);g.lineTo(w*.05,-h*.02);g.lineTo(-w*.06,-h*.02);g.closePath();g.fill();
-  // bisht: two open front panels over the shoulders, sleeves at the sides
-  g.fillStyle=BISHT;
-  g.beginPath();g.moveTo(-w*.40,-h*.44);g.quadraticCurveTo(-w*.26,-h*.52,-w*.10,-h*.53);g.lineTo(-w*.10,-h*.05);g.lineTo(-w*.50,-h*.06);g.closePath();g.fill();
-  g.beginPath();g.moveTo(w*.40,-h*.44);g.quadraticCurveTo(w*.26,-h*.52,w*.10,-h*.53);g.lineTo(w*.10,-h*.05);g.lineTo(w*.50,-h*.06);g.closePath();g.fill();
-  g.fillStyle=BISHT_SH;
-  g.beginPath();g.moveTo(-w*.44,-h*.46);g.lineTo(-w*.30,-h*.48);g.lineTo(-w*.38,-h*.06);g.lineTo(-w*.52,-h*.06);g.closePath();g.fill();
-  // sleeves, one can gesture
-  for(const s of [-1,1]){
-    const a=(s>0?arm:0);
-    g.save();g.translate(s*w*.38,-h*.42);g.rotate(s*(a*.9+.12));
-    g.fillStyle=s>0?BISHT:BISHT_SH;g.beginPath();g.moveTo(-w*.15,0);g.lineTo(w*.15,0);g.lineTo(w*.21,h*.31);g.lineTo(-w*.19,h*.31);g.closePath();g.fill();
-    g.fillStyle=SKIN_SH;g.beginPath();g.ellipse(0,h*.335,w*.038,h*.020,0,0,Math.PI*2);g.fill();
-    g.restore();
-  }
-  // head: oval, no features
-  g.fillStyle=SKIN_SH;g.fillRect(-w*.07,-h*.53,w*.14,h*.06);
-  g.fillStyle=SKIN;g.beginPath();g.ellipse(0,-h*.60,w*.16,h*.082,0,0,Math.PI*2);g.fill();
-  if(face!=='front'){g.fillStyle=SKIN_SH;g.beginPath();g.ellipse(0,-h*.60,w*.055,h*.082,0,0,Math.PI*2);g.fill()}
-  g.restore();
-}
-
-// The place: a dark room, one light source, one telling object.
-function place(g,W,H,kind,u,cue,theme){
+function glow(g,x,y,r,c,a){a*=PAL0.gk;if(a<=.002)return;g.save();g.globalCompositeOperation='screen';const q=g.createRadialGradient(x,y,r*.04,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');g.globalAlpha*=a;g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2);g.restore()}
+function spill(g,cx,y,w,h,color,a){a*=PAL0.gk;if(a<=.002)return;g.save();g.globalCompositeOperation='screen';g.globalAlpha*=a;const q=g.createLinearGradient(0,y,0,y+h);q.addColorStop(0,color);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.moveTo(cx-w*.14,y);g.lineTo(cx+w*.14,y);g.lineTo(cx+w*.60,y+h);g.lineTo(cx-w*.60,y+h);g.closePath();g.fill();g.restore()}
+function room(g,W,H){
   const horizon=H*.60;
-  const wall=g.createLinearGradient(0,0,0,horizon);wall.addColorStop(0,WALL2);wall.addColorStop(1,WALL);g.fillStyle=wall;g.fillRect(0,0,W,horizon);
-  const fl=g.createLinearGradient(0,horizon,0,H);fl.addColorStop(0,FLOOR);fl.addColorStop(1,FLOOR2);g.fillStyle=fl;g.fillRect(0,horizon,W,H-horizon);
-  rect(g,0,horizon-2,W,3,'rgba(0,0,0,.35)');
-  const rise=EASE(CL((u-cue)/1.1));
-  if(kind==='doorway'){
-    const dw=W*.34,dh=H*.36,dx=W*.5-dw/2,dy=horizon-dh;
-    g.save();g.globalAlpha*=.9;rect(g,dx-10,dy-12,dw+20,dh+12,'#120d0a');g.restore();
-    g.save();g.globalAlpha*=rise;rect(g,dx,dy,dw,dh,WARM);g.restore();
-    glow(g,W*.5,horizon-dh*.5,dw*1.6,WARML,.35*rise);
-    spill(g,W*.5,horizon,dw*1.4,H*.26,WARM,.30*rise);
-  }
-  if(kind==='bars'||kind==='rain'){
-    const ww=W*.34,wh=H*.26,wx=W*.5-ww/2,wy=H*.20;
-    g.save();g.globalAlpha*=.85;rect(g,wx-8,wy-8,ww+16,wh+16,'#120d0a');g.restore();
-    const c=kind==='bars'?COLD:WARM;
-    g.save();g.globalAlpha*=.55*rise;rect(g,wx,wy,ww,wh,c);g.restore();
-    g.strokeStyle='rgba(18,13,10,.92)';g.lineWidth=5;
-    for(let i=1;i<5;i++){const x=wx+ww*i/5;g.beginPath();g.moveTo(x,wy);g.lineTo(x,wy+wh);g.stroke()}
-    for(let i=1;i<3;i++){const y=wy+wh*i/3;g.beginPath();g.moveTo(wx,y);g.lineTo(wx+ww,y);g.stroke()}
-    if(kind==='rain'){
-      g.strokeStyle='rgba(230,240,245,.55)';g.lineWidth=2;
-      for(let i=0;i<26;i++){
-        const x=wx+((i*37)%Math.round(ww)),ph=((u*.55+i*.13)%1);
-        const y=wy+ph*wh;g.beginPath();g.moveTo(x,y);g.lineTo(x-3,y+16);g.stroke();
-      }
-    }
-    glow(g,W*.5,wy+wh*.5,ww*1.3,c,.22*rise);
-    spill(g,W*.5,horizon,ww*1.2,H*.2,c,.18*rise);
-  }
-  if(kind==='lantern'){
-    const lx=W*.5,ly=H*.30;
-    g.save();g.globalAlpha*=.9;g.strokeStyle='#120d0a';g.lineWidth=6;g.beginPath();g.moveTo(lx,ly-H*.075);g.lineTo(lx,ly-H*.035);g.stroke();g.restore();
-    g.save();g.globalAlpha*=rise;g.fillStyle=WARM;g.beginPath();g.moveTo(lx-38,ly-24);g.lineTo(lx+38,ly-24);g.lineTo(lx+26,ly+46);g.lineTo(lx-26,ly+46);g.closePath();g.fill();g.restore();
-    glow(g,lx,ly+8,240,WARML,.55*rise);
-    spill(g,lx,horizon,300,H*.24,WARM,.22*rise);
-  }
-  if(kind==='room'){
-    glow(g,W*.5,horizon-H*.10,420,WARM,.18*rise);
-    spill(g,W*.5,horizon,W*.6,H*.22,WARM,.16*rise);
-  }
-  // vignette keeps the eye on the light
-  const v=g.createRadialGradient(W*.5,H*.45,H*.18,W*.5,H*.5,H*.75);
-  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.62)');
+  const wall=g.createLinearGradient(0,0,0,horizon);wall.addColorStop(0,PAL0.wall2);wall.addColorStop(1,PAL0.wall);g.fillStyle=wall;g.fillRect(0,0,W,horizon);
+  const fl=g.createLinearGradient(0,horizon,0,H);fl.addColorStop(0,PAL0.floor);fl.addColorStop(1,PAL0.floor2);g.fillStyle=fl;g.fillRect(0,horizon,W,H-horizon);
+  rect(g,0,horizon-2,W,3,'rgba(0,0,0,'+(PAL0.vig>.5?'.38':'.22')+')');
+  return horizon;
+}
+function vignette(g,W,H){
+  const v=g.createRadialGradient(W*.5,H*.46,H*.16,W*.5,H*.5,H*.78);
+  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,'+PAL0.vig+')');
   g.fillStyle=v;g.fillRect(0,0,W,H);
 }
 
-export function drawIllustration(g,sc,u,W,H){
-  const I=sc.illustration||{};if(!I.place)return;
-  const cue=Math.max(0,I.cue||0),F=I.figure||{};
-  g.save();
-  place(g,W,H,I.place,u,cue);
-  const floorY=H*(F.floorY??0.655);
-  const h=H*(F.scale??0.42);
-  const state=F.state||'stand';
-  const enter=EASE(CL((u-cue*.6)/.9));
-  let x=W*(F.x??0.5),walk=0,arm=0,turn=1;
-  if(state==='walk'){
-    const t=CL((u-cue)/2.4);x=W*((F.x??0.34)+(F.to??0.52)*EASE(t)-0);walk=u*1.1;
+// Each symbol draws itself and its own light. (x, horizon) is its ground point.
+const DRAW={
+  // a step up into a lit opening: the threshold of a new month
+  threshold(g,W,H,x,horizon,rise,u,s){
+    const w=W*.34*s,h=H*.20*s,dx=x-w/2,dy=horizon-h;
+    g.save();g.globalAlpha*=.9;rect(g,dx-12,dy-10,w+24,h+10,PAL0.dark);g.restore();
+    g.save();g.globalAlpha*=rise;rect(g,dx,dy,w,h*.72,PAL0.light);g.restore();
+    rect(g,dx-16,horizon-h*.28-6,w+32,h*.28,'#1a130e');
+    g.save();g.globalAlpha*=rise;rect(g,dx-8,horizon-h*.30,w+16,6,PAL0.light);g.restore();
+    glow(g,x,horizon-h*.18,w*1.1,PAL0.lightl,.40*rise);
+    spill(g,x,horizon,w*1.3,H*.26,PAL0.light,.34*rise);
+  },
+  // a door left ajar: a blade of light through the gap
+  door_ajar(g,W,H,x,horizon,rise,u,s){
+    const w=W*.30*s,h=H*.44*s,dx=x-w/2,dy=horizon-h;
+    rect(g,dx-10,dy-10,w+20,h+10,PAL0.dark);
+    rect(g,dx,dy,w,h,'#171009');
+    const gap=w*.16;
+    g.save();g.globalAlpha*=rise;rect(g,dx+w-gap,dy+6,gap,h-6,PAL0.light);g.restore();
+    g.save();g.globalAlpha*=rise*.85;g.fillStyle=PAL0.light;g.beginPath();
+    g.moveTo(dx+w-gap,dy+6);g.lineTo(dx+w,dy+6);g.lineTo(dx+w+W*.10,horizon);g.lineTo(dx+w-gap-W*.04,horizon);g.closePath();g.fill();g.restore();
+    glow(g,dx+w-gap*.5,dy+h*.4,w*.9,PAL0.lightl,.35*rise);
+    spill(g,x+w*.16,horizon,w*.9,H*.22,PAL0.light,.26*rise);
+  },
+  // a barred window: what is outside, and the bars in front of it
+  window_bars(g,W,H,x,horizon,rise,u,s){
+    const w=W*.32*s,h=H*.24*s,dx=x-w/2,dy=H*.22;
+    rect(g,dx-9,dy-9,w+18,h+18,PAL0.dark);
+    g.save();g.globalAlpha*=.5*rise;rect(g,dx,dy,w,h,COLD);g.restore();
+    g.strokeStyle=PAL0.ink;g.lineWidth=5;
+    for(let i=1;i<5;i++){const gx=dx+w*i/5;g.beginPath();g.moveTo(gx,dy);g.lineTo(gx,dy+h);g.stroke()}
+    for(let i=1;i<3;i++){const gy=dy+h*i/3;g.beginPath();g.moveTo(dx,gy);g.lineTo(dx+w,gy);g.stroke()}
+    glow(g,x,dy+h*.5,w*1.2,COLD,.20*rise);
+    spill(g,x,horizon,w*.9,H*.18,COLD,.14*rise);
+  },
+  // rain on a window: weather outside, and the room staying still
+  window_rain(g,W,H,x,horizon,rise,u,s){
+    const w=W*.32*s,h=H*.24*s,dx=x-w/2,dy=H*.22;
+    rect(g,dx-9,dy-9,w+18,h+18,PAL0.dark);
+    g.save();g.globalAlpha*=.45*rise;rect(g,dx,dy,w,h,PAL0.light);g.restore();
+    g.strokeStyle='rgba(226,238,244,.5)';g.lineWidth=2;
+    for(let i=0;i<30;i++){
+      const gx=dx+((i*41)%Math.round(w)),ph=((u*.5+i*.11)%1),gy=dy+ph*h;
+      g.beginPath();g.moveTo(gx,gy);g.lineTo(gx-3,gy+18);g.stroke();
+    }
+    g.strokeStyle='rgba(18,13,10,.8)';g.lineWidth=4;g.beginPath();g.moveTo(dx+w*.5,dy);g.lineTo(dx+w*.5,dy+h);g.stroke();
+    glow(g,x,dy+h*.5,w*1.1,PAL0.lightl,.18*rise);
+  },
+  // one lamp hanging in the dark: attention, and what it falls on
+  lamp(g,W,H,x,horizon,rise,u,s){
+    const ly=H*.30*s+H*.12;
+    g.save();g.globalAlpha*=.9;g.strokeStyle=PAL0.dark;g.lineWidth=6;g.beginPath();g.moveTo(x,ly-H*.075);g.lineTo(x,ly-H*.035);g.stroke();g.restore();
+    g.save();g.globalAlpha*=rise;g.fillStyle=PAL0.light;g.beginPath();
+    g.moveTo(x-38*s,ly-24*s);g.lineTo(x+38*s,ly-24*s);g.lineTo(x+26*s,ly+46*s);g.lineTo(x-26*s,ly+46*s);g.closePath();g.fill();g.restore();
+    glow(g,x,ly+10,260*s,PAL0.lightl,.55*rise);
+    spill(g,x,horizon,W*.5*s,H*.24,PAL0.light,.22*rise);
+  },
+  // a weight resting on the ground: the thing that cannot be lifted
+  stone(g,W,H,x,horizon,rise,u,s){
+    const w=W*.20*s,h=H*.13*s;
+    g.save();g.globalAlpha*=rise;
+    g.fillStyle=PAL0.stone;g.beginPath();
+    g.moveTo(x-w*.5,horizon);g.lineTo(x-w*.40,horizon-h*.86);g.lineTo(x-w*.05,horizon-h);g.lineTo(x+w*.34,horizon-h*.80);g.lineTo(x+w*.5,horizon);g.closePath();g.fill();
+    g.fillStyle=PAL0.stonehi;g.beginPath();
+    g.moveTo(x-w*.05,horizon-h);g.lineTo(x+w*.34,horizon-h*.80);g.lineTo(x+w*.10,horizon-h*.70);g.closePath();g.fill();
+    g.restore();
+    glow(g,x,horizon-h*.5,w*1.6,PAL0.lightl,.20*rise);
+    spill(g,x,horizon,w*.9,H*.20,PAL0.light,.18*rise);
+    ell(g,x,horizon+6,w*.62,h*.12,'rgba(0,0,0,.55)',.6*rise);
+  },
+  // a mark on a surface: the thing that was done, still there
+  mark(g,W,H,x,horizon,rise,u,s){
+    const top=H*.26,bot=horizon,h=bot-top,w=W*.34*s;
+    g.save();g.globalAlpha*=.55;rect(g,x-w/2,top,w,bot-top,'#241a15');g.restore();
+    g.save();g.globalAlpha*=rise;
+    g.strokeStyle=PAL0.light;g.lineWidth=7;g.lineCap='round';
+    const p=EASE(CL(u/1.6));
+    g.beginPath();g.moveTo(x-w*.30,top+h*.52);g.lineTo(x-w*.30+w*.60*p,top+h*.44);g.stroke();
+    g.strokeStyle='rgba(244,215,154,.45)';g.lineWidth=3;
+    g.beginPath();g.moveTo(x-w*.24,top+h*.60);g.lineTo(x-w*.24+w*.44*p,top+h*.54);g.stroke();
+    g.restore();
+    glow(g,x,top+h*.5,w*1.1,PAL0.lightl,.22*rise);
+  },
+  // a balance: what is weighed, and which side goes down
+  scale(g,W,H,x,horizon,rise,u,s){
+    const arm=W*.26*s,py=horizon-H*.20*s;
+    rect(g,x-8,py,16,horizon-py,PAL0.dark);
+    rect(g,x-arm*.7,horizon-10,arm*1.4,12,PAL0.dark);
+    const tilt=.16*EASE(CL((u-.4)/1.4));
+    const ly=py-arm*Math.sin(tilt),ry=py+arm*Math.sin(tilt);
+    g.strokeStyle='#3b2f26';g.lineWidth=9;g.beginPath();g.moveTo(x-arm,ly);g.lineTo(x+arm,ry);g.stroke();
+    for(const [px,pyy] of [[x-arm,ly],[x+arm,ry]]){
+      g.strokeStyle='#3b2f26';g.lineWidth=3;g.beginPath();g.moveTo(px,pyy);g.lineTo(px,pyy+H*.06*s);g.stroke();
+      g.save();g.globalAlpha*=rise;g.strokeStyle=PAL0.light;g.lineWidth=5;g.beginPath();g.arc(px,pyy+H*.06*s,W*.07*s,0,Math.PI);g.stroke();g.restore();
+    }
+    glow(g,x,py-arm*.4,W*.5,PAL0.lightl,.20*rise);
+    spill(g,x,horizon,W*.6,H*.18,PAL0.light,.16*rise);
+  },
+  // a bare wall and the light on it: the room itself, holding the words
+  wall(g,W,H,x,horizon,rise,u,s){
+    const w=W*.46*s;
+    g.save();g.globalAlpha*=.4*rise;rect(g,x-w/2,H*.24,w,horizon-H*.24,'#2a1f18');g.restore();
+    glow(g,x,H*.40,w*1.1,PAL0.lightl,.30*rise);
+    spill(g,x,horizon,w*1.1,H*.22,PAL0.light,.20*rise);
   }
-  if(state==='turn')turn=Math.cos(CL((u-cue)/1.2)*Math.PI);
-  if(state==='gesture')arm=EASE(CL((u-cue)/.8))*.9;
-  const sway=state==='stand'?Math.sin(u*1.2)*.006*h:0;
-  g.globalAlpha*=CL(enter*1.05);
-  figure(g,x,floorY+sway,h,{facing:F.facing||'front',walk,arm,turn});
-  // contact shadow
-  ell(g,x,floorY+6,h*.20,h*.028,'rgba(0,0,0,.5)',.55*enter);
+};
+
+export function drawIllustration(g,sc,u,W,H){
+  const I=sc.illustration||{};
+  const kind=I.symbol||I.kind;
+  if(!DRAW[kind])return;
+  const cue=Math.max(0,I.cue||0),rise=EASE(CL((u-cue)/1.1));
+  const s=Number(I.scale)||1;
+  PAL0=(I.mood==='light')?LIGHTP:DARKP;
+  g.save();
+  const horizon=room(g,W,H);
+  DRAW[kind](g,W,H,W*(I.x??0.5),horizon,rise,u,s);
+  vignette(g,W,H);
   g.restore();
 }

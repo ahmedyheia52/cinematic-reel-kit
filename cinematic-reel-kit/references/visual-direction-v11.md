@@ -26,3 +26,11 @@ A composition that only decorates the page is wrong. Each one draws the sentence
 ## Page and palette
 
 The palette comes from the reel, sampled from the clip itself or supplied. Dark pages carry light ink, cream pages carry ink; the composition uses the palette's accent for the one thing it is pointing at, and nothing else.
+
+## The illustration style: symbols, not characters
+
+**The rule.** The illustration style draws symbolic things that express the meaning of the sentence. No characters, no people. The subject is an object, a place or a mark - a threshold, a door left ajar, a scale, a wall, a window, a lamp, a line on a surface - and the symbol is chosen for what the sentence means, never for a word inside it.
+
+**Everything else is chosen per scene.** The place, the light, whether the scene is dark or lit, and the palette all follow the sentence and the reel's own variety. A dark room with one warm light and its spill across the floor is one available mood, not a requirement; a lit page with the symbol drawn in ink is another. Vary it across a reel the same way the other styles vary, and let the sentence decide whether it wants darkness or daylight.
+
+The drawn set is data: a scene names its symbol, where it sits, its mood and when its light comes up. The symbols that exist are `threshold`, `door_ajar`, `window_bars`, `window_rain`, `lamp`, `stone`, `mark`, `scale` and `wall`; the set grows as sentences need new ones.

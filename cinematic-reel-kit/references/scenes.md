@@ -40,20 +40,19 @@ The Director validates the data at compile time and refuses a beat with a malfor
 
 ## The drawn style (`illustration`)
 
-A figure in a place, drawn by code, for a sentence that is a moment rather than a chart. No images, no models: canvas paths driven by scene time. It replaces what the 3D props used to do, and it is a separate style from the infographics.
+Symbolic things, drawn by code, for a sentence that is a thing rather than a chart or a count. No characters and no people: the subject is an object, a place or a mark, chosen for what the sentence means. No images, no models.
 
 ```json
 {"start":7.99,"end":16.24,"visualStyle":"illustration",
- "illustration":{"place":"doorway","figure":{"state":"stand","x":0.5,"facing":"back","scale":0.44},
-                 "cue":0.6}}
+ "illustration":{"symbol":"threshold","x":0.5,"scale":1.0,"mood":"dark","cue":0.6}}
 ```
 
-- `place`: `doorway` (warm light through a door), `bars` (a barred window, cold light), `rain` (a window with falling rain), `lantern` (a hanging lantern with its glow), `room` (a bare room and one pool of light).
-- `figure.state`: `stand` (a slow sway), `turn` (turns to face away or back), `gesture` (one arm rises), `walk` (crosses the floor, legs swinging).
-- `figure`: `x` (0..1 across the frame), `facing` (`front`, `side`, `back`), `scale` (height as a fraction of the frame), `floorY` (where the feet stand).
-- `cue`: seconds from the start of the scene when the light comes up and the action begins.
+- `symbol`: `threshold`, `door_ajar`, `window_bars`, `window_rain`, `lamp`, `stone`, `mark`, `scale`, `wall`.
+- `x`: where the symbol stands across the frame (0..1). `scale`: its size.
+- `mood`: `dark` (a dark room and one warm light with its spill) or `light` (a lit page with the symbol drawn in ink). Both are moods, not requirements; the sentence decides.
+- `cue`: seconds from the start of the scene when the light comes up.
 
-The figure is a cream thobe under a green bisht, faceless, drawn in the palette's dark room. Light carries the meaning: it rises on the cue, pools on the floor, and the room falls away into shadow around it. Each scene draws one place, one figure and one light.
+The symbol is chosen for what the sentence means, not for a word in it. The set grows as sentences need new symbols, and the style is documented beside the others so any reel can use it.
 
 ## Captions
 
