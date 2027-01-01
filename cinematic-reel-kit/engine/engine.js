@@ -182,7 +182,7 @@ function drawDisplayCaption(g,sc,t,alpha){
  for(let li=0;li<lead.length;li++){
   const ld=lead[li],ltxt=ld.ws.map(w=>w.t).join(' ');
   const lfs=leadSizes[li];
-  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=`400 ${lfs}px Naskh, Cairo`;g.direction='rtl';
+  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=`600 ${lfs}px Cairo, Naskh`;g.direction='rtl';
   g.globalAlpha=alpha*cl(age/.22);g.fillStyle=sc.bg==='cream'?'rgba(30,22,14,.9)':'rgba(255,255,255,.95)';
   if(blur>.4)g.filter=`blur(${Math.max(0,blur-3)}px)`;
   g.fillText(ltxt,cx,leadY);g.restore();
