@@ -38,6 +38,23 @@ The Director validates the data at compile time and refuses a beat with a malfor
  "composition":{"groups":[{"label":"جمادى الآخرة","count":30},{"label":"رجب","count":30}],"cue":2.2}}
 ```
 
+## The drawn style (`illustration`)
+
+A figure in a place, drawn by code, for a sentence that is a moment rather than a chart. No images, no models: canvas paths driven by scene time. It replaces what the 3D props used to do, and it is a separate style from the infographics.
+
+```json
+{"start":7.99,"end":16.24,"visualStyle":"illustration",
+ "illustration":{"place":"doorway","figure":{"state":"stand","x":0.5,"facing":"back","scale":0.44},
+                 "cue":0.6}}
+```
+
+- `place`: `doorway` (warm light through a door), `bars` (a barred window, cold light), `rain` (a window with falling rain), `lantern` (a hanging lantern with its glow), `room` (a bare room and one pool of light).
+- `figure.state`: `stand` (a slow sway), `turn` (turns to face away or back), `gesture` (one arm rises), `walk` (crosses the floor, legs swinging).
+- `figure`: `x` (0..1 across the frame), `facing` (`front`, `side`, `back`), `scale` (height as a fraction of the frame), `floorY` (where the feet stand).
+- `cue`: seconds from the start of the scene when the light comes up and the action begins.
+
+The figure is a cream thobe under a green bisht, faceless, drawn in the palette's dark room. Light carries the meaning: it rises on the cue, pools on the floor, and the room falls away into shadow around it. Each scene draws one place, one figure and one light.
+
 ## Captions
 
 Captions are drawn by the source's own typography: the role ladder in `references/typography-v9.md`, the source's ink rule for the page, and its word entrance and exit. They sit in the layout band, stacked by measured ink height so lines cannot touch. There is no adaptive placement, no two-tier display line, no per-word sampled ink and no caption scrim in V11.

@@ -10,6 +10,7 @@ import {hasCard,cardGeometry,drawFramedCard,cardTransitionNeedsCut} from './edit
 import {renderProfile,rasterSize,surface} from './render-profiles.js';
 import {RenderLRU,memoryProfile,releaseCanvas} from './render-memory.js';
 import {editorial as drawEditorialMotion} from './editorial-motion.js';
+import {drawIllustration} from './illustrative.js';
 import {STYLE as PORTRAIT_STYLE,HEAD_TOP as PORTRAIT_HEAD_TOP,portraitGeometry,portraitScale,portraitPlacement,portraitCentre,headExtent,neckLine,drawDisc,drawTicks,clipPortrait} from './editorial-portrait.js';
 const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
@@ -234,6 +235,7 @@ function scene(g,i,t,visualOnly=false,footageTime=t){
    speakerComposite(g,f,s.composite,W,H,{head,light:theme.light,motion:speakerMotion(s.speakerShot,u,s._e-s._t),crop:CB,cardRect:s._card?.rect});
  }
  drawEditorialMotion(g,s,t,u,P);
+ if(s.illustration)drawIllustration(g,s,u,W,H);
  g.restore();if(!visualOnly)overlay(g,s,t);
 }
 function overlay(g,s,t){if(s.outro)return;g.save();
@@ -274,7 +276,7 @@ window.INFO=SC.map((s,i)=>({i:i+1,grade:s.grade||'',start:+s._t.toFixed(2),end:+
   ...(s.prop&&s.broll?['invalid composite: two backgrounds']:[]),
   ...(s.broll&&s.footage&&!LAYOUTS.includes(s.composite)?['invalid composite: B-roll and footage without layout']:[]),
   ...(s.composite&&(!LAYOUTS.includes(s.composite)||!(s.broll||s.prop)||s.footage!==(s.composite==='speaker_cutout'?'cutout':'card'))?['invalid composite layout']:[]),
-  ...(s.overlay&&!OVERLAYS.includes(s.overlay)?['unknown overlay']:[]),...(!['footage','editorial_motion','infographic_motion','speaker_focus','hybrid',PORTRAIT_STYLE].includes(s.visualStyle||'footage')?['unknown visual style']:[]),...(s.visualStyle===PORTRAIT_STYLE&&s.footage!=='cutout'?['editorial_portrait needs the prepared cutout (prep_footage --cutout)']:[]),
+  ...(s.overlay&&!OVERLAYS.includes(s.overlay)?['unknown overlay']:[]),...(!['footage','editorial_motion','infographic_motion','speaker_focus','hybrid','illustration',PORTRAIT_STYLE].includes(s.visualStyle||'footage')?['unknown visual style']:[]),...(s.visualStyle===PORTRAIT_STYLE&&s.footage!=='cutout'?['editorial_portrait needs the prepared cutout (prep_footage --cutout)']:[]),
   ...((s.cues||[]).some(c=>!Number.isFinite(c)||out(c)<s._t-.05||out(c)>=s._e)?['a cue is timed outside this scene']:[]),
   ...(s._l.L.flatMap(l=>l.ws).some(w=>!Number.isFinite(w.at)||w.at<s._t-.35||w.at>s._e)?['a word is timed outside this scene']:[])
 ]}));

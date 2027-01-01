@@ -193,7 +193,7 @@ def check_plan(plan,rows,catalog,broll=None):
         a,e=b.get('start'),b.get('end')
         if type(a)!=int or type(e)!=int or a!=next_ or e<=a or e>n:die(f'Beat {i}: contiguous word ranges required; expected start {next_}')
         next_=e
-        nvisual=sum(bool(b.get(k)) for k in ('footage','textOnly','broll')) or (1 if b.get('infographic') else 0)
+        nvisual=sum(bool(b.get(k)) for k in ('footage','textOnly','broll')) or (1 if (b.get('infographic') or b.get('illustration')) else 0)
         composite=b.get('composite')
         if composite:
             if composite not in LAYOUTS or nvisual!=2 or not b.get('broll') or not b.get('footage') or b.get('textOnly'):die(f'Beat {i}: composite needs one background and speaker')
@@ -299,6 +299,13 @@ def compile_plan(p,j,rows,plan,footage):
         if b.get('captionTreatment'):
             if b['captionTreatment'] not in CAPTION_TREATMENTS:die(f'Beat {i}: unknown captionTreatment {b["captionTreatment"]}')
             s['captionTreatment']=b['captionTreatment']
+        if b.get('visualStyle')=='illustration' or 'illustration' in b:
+            ill=b.get('illustration')
+            if not isinstance(ill,dict):die(f'Beat {i}: illustration must be an object')
+            if ill.get('place') not in ('doorway','bars','rain','lantern','room'):die(f'Beat {i}: illustration place must be doorway, bars, rain, lantern or room')
+            f=ill.get('figure') or {}
+            if f.get('state') and f['state'] not in ('stand','turn','gesture','walk'):die(f'Beat {i}: illustration figure state must be stand, turn, gesture or walk')
+            s['illustration']=ill
         if b.get('infographic'):
             if b['infographic'] not in INFOGRAPHICS:die(f'Beat {i}: unknown infographic composition {b["infographic"]}')
             if 'composition' in b:

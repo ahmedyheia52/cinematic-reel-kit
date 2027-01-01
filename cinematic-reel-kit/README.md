@@ -9,7 +9,9 @@ Two changes, nothing else moved.
 
 **There is no 3D path.** `engine/props.js`, `engine/core3d.js`, the three.js vendor tree, the world engine and the prop tools are deleted, not disabled. The pure maths helpers now live in `engine/editing/geometry.js` with no three import. The Director rejects a beat that asks for a 3D prop.
 
-Three flat composition types replace what the props did, and they are library types any clip can select:
+A drawn style replaces what the props did: `illustration` puts a code-drawn figure in a drawn place - a doorway, a barred window, a rain-streaked window, a lantern niche, an open room - with light that carries the meaning. The figure stands, turns, gestures or walks, and the whole scene is data: place, figure, light, cue. See [the scene reference](references/scenes.md).
+
+Three flat composition types sit beside it, and they are library types any clip can select:
 
 | type | takes | draws |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ a host Director selects it explicitly for a beat that uses footage `cutout`."""
 from __future__ import annotations
 import re
 
-STYLES={'footage','editorial_motion','editorial_portrait','infographic_motion','speaker_focus','hybrid'}
+STYLES={'footage','editorial_motion','editorial_portrait','infographic_motion','speaker_focus','hybrid','illustration'}
 # Styles printed on the light page rather than the dark one.
 PAGE_STYLES={'editorial_motion','editorial_portrait','infographic_motion'}
 # Styles that cannot exist without the prepared cutout masks from prep_footage.
