@@ -28,16 +28,25 @@ function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const A
      // Three measures of the same deed: the bar triples inside the sacred months.
      const base=1560,left=110,right=970,w=(right-left)/3;
      line(g,left,base,right,base,INK_,2,.8);
+     // Measured grid behind the bars: the page carries the comparison, not one row of shapes.
+     for(let gy=base-660;gy<base;gy+=110){line(g,left,gy,right,gy,INK_,1,.10)}
+     for(let gx=left;gx<=right;gx+=(right-left)/12){line(g,gx,base-660,gx,base,INK_,1,.06)}
      [1,2,3].forEach((k,i)=>{
        const grow=ease(clamp((p-i*.18)/.42)),h=k*215*grow,x=left+w*i+w*.10,bw=w*.80;
        g.save();g.globalAlpha=.9;
        g.fillStyle=i===2?AC:INK_;
        g.fillRect(x,base-h,bw,h);
+       g.globalAlpha=.5;g.fillStyle=i===2?CREAM_:AC;
+       g.fillRect(x,base-h,bw*.18,h);
        g.globalAlpha=.55;g.fillStyle=i===2?AC:CREAM_;
        for(let d=0;d<k*3;d++){const yy=base-h+18+((h-28)/(k*3))*d;circle(g,x+bw/2,yy,5,i===2?AC:INK_,1,.8,true)}
        g.restore();
      });
      for(let i=0;i<4;i++)line(g,left,base+34+i*16,right,base+34+i*16,AC,1,.18);
+     // A step line joins the three measures so the rise reads as one statement.
+     const tops=[1,2,3].map((k,i)=>[left+w*i+w*.5,base-k*215*ease(clamp((p-i*.18)/.42))]);
+     for(let i=1;i<tops.length;i++)line(g,tops[i-1][0],tops[i-1][1],tops[i][0],tops[i][1],AC,3,.85);
+     for(const [x,y] of tops)circle(g,x,y,9,AC,2,1,true);
    }else if(variant==='months'){
      // Twelve months, four of them set apart as sacred.
      const cols=4,rows=3,tw=190,th=132,gx=30,gy=36,x0=(1080-(cols*tw+(cols-1)*gx))/2,y0=720;

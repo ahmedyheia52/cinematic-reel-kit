@@ -152,7 +152,7 @@ function drawDisplayCaption(g,sc,t,alpha){
  const display=lines[lines.length-1],lead=lines.slice(0,-1);
  const t0=Math.min(...display.ws.map(w=>w.at)),age=Math.max(0,t-t0);
  const settle=cl(age/.40),ease=1-(1-settle)**3,blur=(1-ease)*8;
- const maxW=920,cx=540;
+ const maxW=856,cx=540;
  const txt=display.ws.map(w=>w.t).join(' ');
  // Grow the display line until the kashida-stretched phrase spans the width.
  let fs=Math.round(cl(display.s*1.15,96,168)),stretched=txt,guard=0;
@@ -164,7 +164,13 @@ function drawDisplayCaption(g,sc,t,alpha){
   fs=Math.round(Math.min(168,fs*1.12));
  }
  const font=`700 ${fs}px Ruqaa, Cairo`;
- const baseY=Math.round(sc.footage==='full'?H*0.60:H*0.34);
+ // Speaker scenes: the display line sits under the measured chin, never on the face.
+ let baseY=Math.round(H*0.34);
+ if(sc.footage==='full'){
+  const ht=HD?HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n||0)))][1]:null;
+  const chin=ht!=null?ht+0.34*H:null;
+  baseY=chin!=null?Math.min(H-300,Math.round(chin+fs*1.05)):Math.round(H*0.62);
+ }
  let leadY=baseY-Math.round(fs*.72);
  for(const ld of lead){
   const ltxt=ld.ws.map(w=>w.t).join(' ');
