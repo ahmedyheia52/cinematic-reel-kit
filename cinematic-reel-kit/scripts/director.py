@@ -41,6 +41,7 @@ SHOTS={'wide','medium','detail','hero','overhead','locked','push','pull','arc','
 LIGHTS={'natural','low_key','hope','soft','silhouette'}
 MOODS={'reflection','tension','hope','story','prayer','emphasis','neutral'}
 INFOGRAPHICS={'ruler','multiply','months','compass'}
+CAPTION_TREATMENTS={'display'}
 MOTIONS={'classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace'} | NEW_TEXT
 PALETTES={
  'faith':dict(accent='#0D7457',light='#E6C47F',color='#103D30',dark='#081713',cream='#F4EFE4',ink='#111B16'),
@@ -313,6 +314,9 @@ def compile_plan(p,j,rows,plan,footage):
                 if near:s['captionFaces']=[x['face'] for x in near]
         if composite:
             s['composite']=composite
+        if b.get('captionTreatment'):
+            if b['captionTreatment'] not in CAPTION_TREATMENTS:die(f'Beat {i}: unknown captionTreatment {b["captionTreatment"]}')
+            s['captionTreatment']=b['captionTreatment']
         if b.get('infographic'):
             if b['infographic'] not in INFOGRAPHICS:die(f'Beat {i}: unknown infographic composition {b["infographic"]}')
             s['infographic']=b['infographic']

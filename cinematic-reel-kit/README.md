@@ -134,6 +134,16 @@ Plan beats may set `cardPlacement` / `cardY` and `typographyStyle`, plus the exi
 | quiet | Cairo 600 | Noto Naskh Arabic Bold, 1.22×, same ink, calm reveal |
 | statement | Cairo 800 | Noto Kufi Arabic Bold, 1.40×, accent |
 
+## Display caption treatment (two tiers, gold, kashida)
+
+A scene may set `"captionTreatment": "display"` (Director passes it through from the plan beat; `director.py` validates the value). The flat single-ink caption is then replaced by the treatment the reference reel uses:
+
+- **Two tiers, always.** The lead-in words print small and plain in Naskh, white, tight above the display line.
+- **Display tier.** The last line of the caption group prints in the calligraphic Ruqaa face, filled with a warm amber-to-gold gradient (lighter at the top of the letters, deeper at the bottom) and a soft glow. On a cream page the ramp switches to a deeper amber-bronze and a tighter glow so it stays legible on paper.
+- **Kashida stretch.** The phrase is stretched with tatweel (`U+0640`) inserted between joining letters, and the size grows up to 168 px, until it spans the frame width.
+- **Resolve-in motion.** The display line arrives from soft blur to sharp with a small scale settle (1.05 to 1.0). Nothing slides in from the side.
+- **Placement.** Upper middle over a world or infographic page; lower third over a full-frame speaker so the words never cross his face.
+
 ## V10.3 caption focus, bottom-anchored backdrop and infographic compositions
 
 Three changes to the caption and infographic layers, driven by the scene the Director already compiles:

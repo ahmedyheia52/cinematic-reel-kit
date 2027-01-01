@@ -133,9 +133,62 @@ function layout(sc){if(adaptive(sc))return adaptiveLayout(sc);const L=(sc.lines|
 function drawText(g,L,t){for(const l of L){const ex=l.off!=null?io((t-l.off)/(l.motion==='classic'?.3:.12)):0;if(ex>=1)continue;g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=fnt(l.k,l.s);const s=l.s,sg=l.rtl?-1:1,x0=540-sg*l.tot/2,O=l.o||(l.o=order(l.ws,l.rtl)),mid=[],end=[];{let x=0;for(const i of O){mid[i]=x0+sg*(x+l.ms[i]/2);x+=l.ms[i];end[i]=x;x+=s*.24}}
  if(l.pc&&ex<1){const p=out5((t-Math.min(...l.ws.map(w=>w.at))+.06)/.4);if(p>0){let w=0,prev=0;O.forEach((i,k)=>{const d=Math.max(...O.slice(k).map(q=>out5((t-l.ws[q].at+.06)/.34)));w+=(end[i]-prev)*d;prev=end[i]});g.globalAlpha=1-ex;g.fillStyle=l.pc;g.beginPath();const a=x0-sg*s*.2,wd=w+s*.4*p;g.roundRect(l.rtl?a-wd:a,l.y-l.up,wd,l.up+l.dn,s*.12);g.fill();g.globalAlpha=1}}
  l.ws.forEach((w,i)=>{const m=l.ms[i],a=wordMotion(l.motion,t,w.at,l.k>700,!!l.pc);if(a.alpha>0){g.save();g.direction=AR.test(w.t)||(l.rtl&&!LAT.test(w.t))?'rtl':'ltr';g.globalAlpha=a.alpha*(1-ex);const bl=a.blur+ex*(l.motion==='classic'?18:4);if(bl>.4)g.filter=`blur(${bl}px)`;g.translate(mid[i]+a.x,l.y+a.y-ex*(l.motion==='classic'?60:12));g.scale(a.scale,a.scale);if(l.glow&&bl<=.4){g.shadowColor=l.glow;g.shadowBlur=34*a.glow}if(a.reveal<1){g.beginPath();g.rect(l.rtl?m/2-(m+12)*a.reveal:-m/2-6,-l.up-10,(m+12)*a.reveal,l.up+l.dn+20);g.clip();}g.fillStyle=pixelInk(g,mid[i]-m/2,l.y-l.up,m,l.up+l.dn,[l.c,P.light,P.cream,P.ink,'#FFFFFF','#000000']);g.fillText(w.t,0,0);if(l.strike!=null){const q=out5((t-l.strike)/.35),W2=m+28;g.shadowBlur=0;g.fillStyle=P.accentText;g.fillRect(l.rtl?W2/2-W2*q:-W2/2,-s*.34,W2*q,s*.085)}g.restore()}});g.restore()}}
+/* ---- display caption: lead tier + kashida-stretched gold display tier ---- */
+const GOLD=[['#FBE7BC',0],['#F0C070',.34],['#D99A3C',.68],['#A96A1F',1]];
+const GOLD_DEEP=[['#C88A2E',0],['#A96A1F',.4],['#7C4A12',.72],['#4E2C08',1]];
+function kashidaFit(g,text,font,target){
+ g.save();g.font=font;const base=g.measureText(text).width;g.restore();
+ if(!isFinite(target)||target<=base)return text;
+ const chars=[...text];const gaps=[];
+ for(let i=1;i<chars.length;i++){if(/\s/.test(chars[i])||/\s/.test(chars[i-1]))continue;if(/[\u0621\u0622\u0623\u0625\u0627\u062F\u0630\u0631\u0632\u0648\u0629]/.test(chars[i-1]))continue;gaps.push(i)}
+ if(!gaps.length)return text;
+ let out=chars.slice(),rounds=0;
+ while(rounds<28){out=chars.slice();for(let r=0;r<=rounds;r++)for(const i of gaps)out.splice(i+r,'\u0640');const w=(()=>{g.save();g.font=font;const x=g.measureText(out.join('')).width;g.restore();return x})();if(w>=target)return out.join('');rounds++}
+ return out.join('');
+}
+function drawDisplayCaption(g,sc,t,alpha){
+ const l=sc._l&&sc._l.L;if(!l||!l.length)return;
+ const lines=l.filter(x=>!x.group);if(!lines.length)return;
+ const display=lines[lines.length-1],lead=lines.slice(0,-1);
+ const t0=Math.min(...display.ws.map(w=>w.at)),age=Math.max(0,t-t0);
+ const settle=cl(age/.40),ease=1-(1-settle)**3,blur=(1-ease)*8;
+ const maxW=920,cx=540;
+ const txt=display.ws.map(w=>w.t).join(' ');
+ // Grow the display line until the kashida-stretched phrase spans the width.
+ let fs=Math.round(cl(display.s*1.15,96,168)),stretched=txt,guard=0;
+ while(guard++<6){
+  const f=`700 ${fs}px Ruqaa, Cairo`;
+  stretched=kashidaFit(g,txt,f,maxW);
+  g.save();g.font=f;const w=g.measureText(stretched).width;g.restore();
+  if(w>=maxW*.86||fs>=168)break;
+  fs=Math.round(Math.min(168,fs*1.12));
+ }
+ const font=`700 ${fs}px Ruqaa, Cairo`;
+ const baseY=Math.round(sc.footage==='full'?H*0.60:H*0.34);
+ let leadY=baseY-Math.round(fs*.72);
+ for(const ld of lead){
+  const ltxt=ld.ws.map(w=>w.t).join(' ');
+  const lfs=Math.round(cl(ld.s*.66,36,54));
+  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.font=`400 ${lfs}px Naskh, Cairo`;g.direction='rtl';
+  g.globalAlpha=alpha*cl(age/.22);g.fillStyle='rgba(255,255,255,.95)';
+  if(blur>.4)g.filter=`blur(${Math.max(0,blur-3)}px)`;
+  g.fillText(ltxt,cx,leadY);g.restore();
+  leadY-=Math.round(lfs*1.15);
+ }
+ g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';g.font=font;
+ if(blur>.4)g.filter=`blur(${blur}px)`;
+ g.globalAlpha=alpha*ease;
+ const grad=g.createLinearGradient(0,baseY-fs,0,baseY+fs*.14);
+ const ramp=sc.bg==='cream'?GOLD_DEEP:GOLD;for(const [c,o] of ramp)grad.addColorStop(o,c);
+ g.shadowColor=sc.bg==='cream'?'rgba(90,54,10,.35)':'rgba(246,196,116,.55)';g.shadowBlur=sc.bg==='cream'?16:32;
+ g.fillStyle=grad;
+ g.translate(cx,baseY);g.scale(1.05-0.05*ease,1.05-0.05*ease);g.fillText(stretched,0,0);
+ g.restore();
+}
 function drawAdaptive(g,sc,t){
  const a=activeGroup(sc._l.groups,t);if(!a)return;
  const {group,alpha}=a,theme=themeFor(sc),normal=captionStyle(theme,sc.bg,'normal',null,null,true),accent=captionStyle(theme,sc.bg,'accent',null,null,true);
+ if(sc.captionTreatment==='display'){g.save();drawDisplayCaption(g,sc,t,alpha);g.restore();return}
  // Clip the complete kinetic-typography layer to the measured safe band.
  // No LocalScrim/backplate: contrast comes from deliberate ink/palette choices.
  g.save();
