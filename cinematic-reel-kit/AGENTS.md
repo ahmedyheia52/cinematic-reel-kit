@@ -1,3 +1,5 @@
+اقرأ الملف ده بالكامل قبل أي شغل.
+
 # Cinematic Reel Kit V10.2 — mandatory agent entry point
 
 For every new reel request, this repository is the default production workflow.
@@ -20,6 +22,33 @@ Do not copy an old acknowledgement, invent success, or claim that a hash proves
 reading. If the required files change, reread and acknowledge the new version.
 If you cannot read them, stop and report the blocker. A missing/stale ack blocks
 official transcript entry, Director analysis/compile, and rendering.
+
+## المسار الإلزامي (بالعربي، ومفيش استثناء)
+
+أي ريل في الريبو ده بيتعمل بالترتيب ده وبس:
+
+```
+director.py analyze  →  director.py compile  →  render.py typography  →  render.py check  →  render.py final
+```
+
+- المشاهد تتكتب من `director.py` من خطة مبنية على كلمات التفريغ. ممنوع أي سكربت يدوي يبني مشاهد.
+- `typography` لازم يكون شغال ومخرجاته موجودة. `typography = null` أو ملف تخطيط ناقص = المشروع مرفوض.
+- كل مشهد بيتقسم نبضات على توقيت الكلام، وكل نبضة ليها وقت خروج من الشاشة.
+- `scripts/pipeline_guard.py` بيرفض المشروع اللي عدّى الرندر من غير دليل director، أو typography مش شغال، أو مشهد من غير نبضات.
+- القواعد الكاملة للكابشن في `docs/CAPTION-RULES.md`، وفحوصاتها في `scripts/caption_rules.py`.
+
+### برومبت قصير يتنسخ مع أي فيديو جديد
+
+```
+شغّل الريبو ده على الفيديو المرفق بالمسار الإلزامي:
+1) policy_gate ack ثم project.py init ثم prep_footage
+2) transcribe بمحركين + مقارنة، وعلّم أي كلمة مش متأكد منها
+3) audio_prosody لطاقة كل كلمة
+4) director.py analyze ثم اكتب خطة المشاهد ثم compile
+5) render.py typography ثم render.py check — لازم كل الفحوصات تعدي
+6) داشبورد صورة واحدة أراجعها قبل أي رندر
+ممنوع: 3D، سطرين كتير على الشاشة، كابشن يسبق الصوت، لون بلا تباين.
+```
 
 ## Input contract
 - Video only: official automatic transcription.

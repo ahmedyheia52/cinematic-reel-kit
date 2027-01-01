@@ -154,8 +154,31 @@ def validate_director(p,j):
     if (sha(status_path) if status_path.exists() else None)!=expected:raise PipelineError('Transcript provenance changed after Director compilation; recompile.')
     _manual_status(p)
     if j.get('typography')!={'version':9,'mode':'adaptive'}:raise PipelineError('Mandatory V9 adaptive typography configuration missing or altered.')
+    validate_caption_pulses(j)
     _compare_project(proof.get('project_baseline',{}),j)
     return proof
+
+def validate_caption_pulses(j):
+    """A scene is built from spoken pulses, not a wall of text.
+
+    Every scene carries compiled caption lines; every line belongs to a pulse
+    (a group) and carries the time it leaves the screen. A scene with no lines,
+    or with lines that never clear, is a handwritten wall of text wearing the
+    Director's name, and the pipeline refuses it.
+    """
+    scenes=j.get('scenes') or []
+    if not scenes:raise PipelineError('Project has no scenes.')
+    for i,s in enumerate(scenes,1):
+        lines=s.get('lines') or []
+        if not lines:raise PipelineError(f'Scene {i}: no caption lines; every scene is compiled from spoken pulses.')
+        groups=set()
+        for line in lines:
+            if line.get('group') is None:raise PipelineError(f'Scene {i}: caption line without a pulse group.')
+            groups.add(line.get('group'))
+        if not groups:raise PipelineError(f'Scene {i}: no pulses.')
+        if not any(line.get('out') is not None for line in lines):
+            raise PipelineError(f'Scene {i}: no caption line ever clears the screen; a pulse must hand over to the next.')
+    return True
 
 def validate_typography(p,j):
     from typography_cache import cached_plan
