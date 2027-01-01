@@ -8,7 +8,7 @@ const LIGHTP={wall:'#efe6d4',wall2:'#ded2bc',floor:'#e4d8c2',floor2:'#cfc0a6',da
 const P0=DARKP; let PAL0=DARKP;
 const COLD='#b9cbd8';
 
-export const SYMBOLS=['threshold','door_ajar','window_bars','window_rain','lamp','stone','mark','scale','wall'];
+export const SYMBOLS=['threshold','door_ajar','window_bars','window_rain','lamp','stone','mark','scale','wall','weight','crack'];
 
 function rect(g,x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
 function ell(g,x,y,rx,ry,c,a=1){g.save();g.globalAlpha*=a;g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();g.restore()}
@@ -109,6 +109,45 @@ const DRAW={
     g.beginPath();g.moveTo(x-w*.24,top+h*.60);g.lineTo(x-w*.24+w*.44*p,top+h*.54);g.stroke();
     g.restore();
     glow(g,x,top+h*.5,w*1.1,PAL0.lightl,.22*rise);
+  },
+
+  // a slab pressing a beam that bows under it: the weight this place carries
+  weight(g,W,H,x,horizon,rise,u,s){
+    const beamW=W*.46*s,by=horizon-H*.12*s,bow=H*.045*s*EASE(CL((u-.3)/1.3));
+    g.save();g.globalAlpha*=.9;g.fillStyle=PAL0.dark;
+    g.fillRect(x-beamW/2-14,by-H*.02,14,H*.06);g.fillRect(x+beamW/2,by-H*.02,14,H*.06);g.restore();
+    g.save();g.globalAlpha*=rise;g.strokeStyle=PAL0.stone;g.lineWidth=14;g.lineCap='round';
+    g.beginPath();g.moveTo(x-beamW/2,by);g.quadraticCurveTo(x,by+bow*2,x+beamW/2,by);g.stroke();g.restore();
+    const sy=by+bow*.95,w=W*.19*s,h=H*.14*s;
+    g.save();g.globalAlpha*=rise;g.fillStyle=PAL0.stone;g.beginPath();
+    g.moveTo(x-w*.5,sy);g.lineTo(x-w*.44,sy-h*.88);g.lineTo(x-w*.02,sy-h);g.lineTo(x+w*.40,sy-h*.78);g.lineTo(x+w*.5,sy);g.closePath();g.fill();
+    g.fillStyle=PAL0.stonehi;g.beginPath();g.moveTo(x-w*.02,sy-h);g.lineTo(x+w*.40,sy-h*.78);g.lineTo(x+w*.12,sy-h*.66);g.closePath();g.fill();g.restore();
+    glow(g,x,sy-h*.5,w*1.5,PAL0.lightl,.40*rise);
+    spill(g,x,horizon,W*.62*s,H*.22,PAL0.light,.18*rise);
+    ell(g,x,horizon+4,W*.26*s,H*.016,'rgba(0,0,0,.55)',.5*rise);
+  },
+  // a polished surface with a crack across it: the wrong done to yourself
+  crack(g,W,H,x,horizon,rise,u,s){
+    const w=W*.54*s,h=H*.30*s,px=x-w/2,py=horizon-h*.86;
+    g.save();g.globalAlpha*=.95;g.fillStyle=PAL0.dark;g.fillRect(px-10,py-10,w+20,h+16);g.restore();
+    g.save();g.globalAlpha*=rise;
+    const pl=g.createLinearGradient(px,py,px+w,py+h);pl.addColorStop(0,'#f2ece0');pl.addColorStop(.5,'#ded4c2');pl.addColorStop(1,'#c9bda8');
+    g.fillStyle=pl;g.fillRect(px,py,w,h);
+    // the crack: a jagged line that grows from the edge as the line is spoken
+    const p=EASE(CL((u-.35)/1.4));g.strokeStyle='#5a4f42';g.lineWidth=4;g.lineCap='round';
+    const pts=[[px+w*.08,py+h*.16],[px+w*.30,py+h*.42],[px+w*.24,py+h*.58],[px+w*.52,py+h*.74],[px+w*.70,py+h*.62],[px+w*.94,py+h*.86]];
+    g.beginPath();g.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++){
+      const t=CL(p*(pts.length-1)-(i-1));if(t<=0)break;
+      g.lineTo(pts[i-1][0]+(pts[i][0]-pts[i-1][0])*t,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t);
+    }
+    g.stroke();
+    g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=1.6;g.beginPath();
+    g.moveTo(pts[0][0]+2,pts[0][1]+2);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0]+2,pts[i][1]+2);g.stroke();
+    g.restore();
+    glow(g,x,py+h*.4,w*1.0,PAL0.lightl,.20*rise);
+    spill(g,x,horizon,W*.5*s,H*.16,PAL0.light,.14*rise);
+    ell(g,x,horizon+4,W*.34*s,H*.022,'rgba(0,0,0,.45)',.45*rise);
   },
   // a balance: what is weighed, and which side goes down
   scale(g,W,H,x,horizon,rise,u,s){

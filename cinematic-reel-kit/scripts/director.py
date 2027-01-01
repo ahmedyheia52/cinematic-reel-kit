@@ -302,10 +302,12 @@ def compile_plan(p,j,rows,plan,footage):
         if b.get('visualStyle')=='illustration' or 'illustration' in b:
             ill=b.get('illustration')
             if not isinstance(ill,dict):die(f'Beat {i}: illustration must be an object')
-            symbols=('threshold','door_ajar','window_bars','window_rain','lamp','stone','mark','scale','wall')
+            symbols=('threshold','door_ajar','window_bars','window_rain','lamp','stone','mark','scale','wall','weight','crack')
             if ill.get('symbol') not in symbols:die(f'Beat {i}: illustration symbol must be one of {", ".join(symbols)}')
             if 'figure' in ill:die(f'Beat {i}: the illustration style draws symbols, not characters')
             s['illustration']=ill
+            # A lit drawn page needs the caption ink that belongs on a light page.
+            if ill.get('mood')=='light':s['bg']='cream'
         if b.get('infographic'):
             if b['infographic'] not in INFOGRAPHICS:die(f'Beat {i}: unknown infographic composition {b["infographic"]}')
             if 'composition' in b:

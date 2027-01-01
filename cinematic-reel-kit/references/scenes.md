@@ -47,7 +47,7 @@ Symbolic things, drawn by code, for a sentence that is a thing rather than a cha
  "illustration":{"symbol":"threshold","x":0.5,"scale":1.0,"mood":"dark","cue":0.6}}
 ```
 
-- `symbol`: `threshold`, `door_ajar`, `window_bars`, `window_rain`, `lamp`, `stone`, `mark`, `scale`, `wall`.
+- `symbol`: `threshold`, `door_ajar`, `window_bars`, `window_rain`, `lamp`, `stone`, `weight`, `mark`, `crack`, `scale`, `wall`. `weight` is a slab pressing a beam that sags under it; `crack` is a polished surface with a break across it.
 - `x`: where the symbol stands across the frame (0..1). `scale`: its size.
 - `mood`: `dark` (a dark room and one warm light with its spill) or `light` (a lit page with the symbol drawn in ink). Both are moods, not requirements; the sentence decides.
 - `cue`: seconds from the start of the scene when the light comes up.
