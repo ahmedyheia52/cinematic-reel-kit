@@ -1,6 +1,20 @@
 # Cinematic Reel Kit — V11
 **V11: the flat kit.** Same pipeline, same Director entry, same render entry; no 3D anywhere, and captions drawn exactly as the upstream source draws them.
 
+## V11.1: the brand step and the emphasis roles cannot be skipped silently
+
+Two documented steps were being lost without a word: `brand.py` writes a logo only when it is given one (`--logo`), and the caption compiler stamped the Director's emphasis index on a line while pinning every line to the `mid` role and one fixed size, so the `accent` role never applied and a reel could render with no mark and no emphasis at all.
+
+Both are now enforced:
+
+- `typography.py` compiles the line carrying the Director's emphasised word in the `accent` role (900/235, accent ink) and drops the fixed size, as the role ladder above describes.
+- `director.py compile` fails if a beat names `emphasisWords`/`focusWord` and the compile produces no accent line for that beat.
+- A project with no `logo_dark.png` prints a loud NO BRAND LOGO banner at compile. Set `REELKIT_REQUIRE_BRAND=1` to make a missing logo fatal; do that for any user with a saved brand.
+- `brand.py` prints NO LOGO IN THIS PROJECT when it runs without a mark, and exits non-zero under `REELKIT_REQUIRE_BRAND=1`.
+- `pipeline_guard.py report` records `brand_logo_present`, `scenes_with_emphasis` and `scenes_with_accent_role`, and warns loudly when a scene names an emphasis word but compiles none.
+
+The documented order is unchanged: `brand.py` → `director.py analyze|compile|audit` → `voice.py` → `render.py typography` → `render.py check` → `render.py final` → `render.py cover` → `pipeline_guard.py report`.
+
 ## V11: what this version is
 
 Two changes, nothing else moved.

@@ -196,7 +196,15 @@ def write_report(p,stages=None):
     for e in final_events:
         f=Path(e.get('output',''))
         if f.is_file() and e.get('output_sha256')==sha(f):final_verified=True
-    summary={'policy_ack_valid':policy_ok,'policy_ack_error':policy_error,'transcript_source':status.get('transcript_source',manual_fallback.get('transcript_source','automatic_or_imported' if status else None)),
+    brand_logo=(p/'logo_dark.png').is_file()
+    emphasised=accented=0
+    try:
+        for sc in read(p/'project.json').get('scenes',[]):
+            ls=sc.get('lines') or []
+            if any(l.get('emphasis') is not None for l in ls):emphasised+=1
+            if any(l.get('role')=='accent' for l in ls):accented+=1
+    except Exception:pass
+    summary={'policy_ack_valid':policy_ok,'brand_logo_present':brand_logo,'scenes_with_emphasis':emphasised,'scenes_with_accent_role':accented,'policy_ack_error':policy_error,'transcript_source':status.get('transcript_source',manual_fallback.get('transcript_source','automatic_or_imported' if status else None)),
              'alignment_status':status.get('alignment_status',manual_fallback.get('alignment_status')),
              'automatic_consensus_skipped':status.get('automatic_consensus_skipped',manual_fallback.get('automatic_consensus_skipped')),
              'acoustic_reference_used':status.get('acoustic_reference_used',manual_fallback.get('acoustic_reference_used')),
@@ -208,7 +216,12 @@ def write_report(p,stages=None):
              'unresolved_segments':status.get('unresolved_indices',manual_fallback.get('unresolved_indices',[])),'guard_error':guard_error}
     report={'version':'V10.2','revision':REVISION,'summary':summary,'events':events,'stages':stages or [],'artifacts':artifacts,
             'note':'Events are written after actual stage completion; absence is not success. This is runtime evidence, not a human visual/audio review.'}
-    atomic_json(p/'pipeline-report.json',report);return report
+    atomic_json(p/'pipeline-report.json',report)
+    if not brand_logo:
+        print('!'*76);print('!! PIPELINE WARNING: no brand logo in this project (logo_dark.png is missing).');print('!! The reel carries no mark. Run scripts/brand.py PROJECT --logo LOGO.png');print('!'*76)
+    if emphasised>accented:
+        print('!'*76);print(f'!! PIPELINE WARNING: {emphasised} scenes name an emphasised word but only {accented} compile an accent line.');print('!'*76)
+    return report
 
 if __name__=='__main__':
     import argparse

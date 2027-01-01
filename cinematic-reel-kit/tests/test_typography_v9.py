@@ -22,6 +22,14 @@ class Typography(unittest.TestCase):
         L=caption_lines(r,0,3,{},encode,[(.55,1.9)],3)
         self.assertAlmostEqual(L[0]['out'],.87)
         self.assertEqual(L[-1]['group'],1)
+    def test_emphasis_compiles_in_the_accent_role(self):
+        r=rows('نستطيع أن نحافظ على الكلام كاملا دون تغيير')
+        L=caption_lines(r,0,len(r),{'emphasisWords':[3]},encode)
+        acc=[l for l in L if l['role']=='accent']
+        self.assertEqual(len(acc),1)
+        self.assertTrue(any(w.split('@')[0].replace('＿','_')==r[3]['word'] for w in acc[0]['t'].split()))
+        self.assertNotIn('s',acc[0])
+        self.assertTrue(all(l.get('s')==112 for l in L if l['role']=='mid'))
     def test_two_lines_and_connector(self):
         r=rows('نستطيع أن نحافظ على الكلام كاملا دون تغيير')
         L=caption_lines(r,0,len(r),{'emphasisWords':[0,3,6]},encode)

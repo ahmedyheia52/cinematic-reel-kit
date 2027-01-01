@@ -67,8 +67,14 @@ def caption_lines(rows,a,b,beat,encode,pauses=(),scene_end=None):
                     off=min(off,pa+.32)
                     break
         for x,y in line_ranges(rows,u,e):
-            line={'t':' '.join(encode(r) for r in rows[x:y]),'role':'mid','group':g,'motion':'quiet_reveal',
-                  'typography':9,'s':112,'emphasis':focus-x if focus is not None and x<=focus<y else None}
+            hit=focus is not None and x<=focus<y
+            # The documented emphasis contract: the word group the Director marked
+            # compiles in the accent role, which carries the larger display face and
+            # the accent ink. Leaving an explicit size on the line would pin it to the
+            # mid size and silently lose the emphasis.
+            line={'t':' '.join(encode(r) for r in rows[x:y]),'role':'accent' if hit else 'mid','group':g,'motion':'quiet_reveal',
+                  'typography':9,'emphasis':focus-x if hit else None}
+            if not hit:line['s']=112
             if off is not None:line['out']=round(off,3)
             result.append(line)
     return result

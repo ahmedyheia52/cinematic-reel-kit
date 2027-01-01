@@ -6,7 +6,7 @@ Usage:
   director.py PROJECT compile [--plan director-plan.json] [--footage card|full|cutout]
   director.py PROJECT audit
 """
-import argparse, hashlib, json, math, re, sys, wave
+import argparse, hashlib, json, math, os, re, sys, wave
 from pathlib import Path
 from common import KIT,load,save
 from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, safe_mode, LAYOUTS,OVERLAYS,SPEAKER_SHOTS,NEW_CUTS,NEW_SHOTS,NEW_TEXT)
@@ -335,6 +335,20 @@ def compile_plan(p,j,rows,plan,footage):
     j['calm']=True;j['quality3d']='cinematic';j['visualStyle']='cinematic_world';j['visualDirection']={'version':10,'revision':'10.2','styles':sorted(STYLES),'decisions':style_decisions,'selection':'semantic_signals_plus_host_plan'};j['editing']={'version':7,'mode':plan.get('mode','host_ai'),'preserveSpeech':True,'audio':'voice_only','sourceTime':True}
     j['typography']={'version':9,'mode':'adaptive'}
     j['scenes']=scenes
+    # Fail closed on the two things the documented pipeline promises and a silent
+    # compile would otherwise drop: the emphasised word group and the brand logo.
+    for i,b in enumerate(beats):
+        keys=list(b.get('emphasisWords') or [])+([b['focusWord']] if 'focusWord' in b else [])
+        if keys and not any(l.get('role')=='accent' for l in scenes[i].get('lines',[])):
+            die(f'Beat {i}: emphasisWords {keys} produced no accent line; the emphasised word must compile in the accent role')
+    if not (Path(p)/'logo_dark.png').exists():
+        print('!'*76)
+        print('!! NO BRAND LOGO: this project has no logo_dark.png, so the reel renders with no mark.')
+        print('!! Run the brand step before rendering:')
+        print(f'!!   python3 scripts/brand.py {p} --logo LOGO.png --colors "#RRGGBB,#RRGGBB"')
+        print('!'*76)
+        if os.environ.get('REELKIT_REQUIRE_BRAND')=='1':
+            die('REELKIT_REQUIRE_BRAND=1 and the project has no logo; run scripts/brand.py --logo first')
     if v6:
         quality=qc_scenes(p,j,rows,decisions);write(p/'director-qc.json',quality)
     meta=cutout_meta(p)

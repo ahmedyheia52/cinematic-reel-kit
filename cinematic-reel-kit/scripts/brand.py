@@ -134,6 +134,12 @@ if B.get("corner"): j["logoCorner"]=B["corner"]
 if a.calm: j["calm"]=True
 if a.no_endcard: B["endcard"]=False
 L=os.path.exists(f"{p}/logo_dark.png");j["auto"]["logo"]=L
+if not L:
+    print("!"*76)
+    print("!! NO LOGO IN THIS PROJECT: no --logo was given and no logo_dark.png exists.")
+    print("!! The reel will render with no brand mark. Pass the user's real mark: --logo LOGO.png")
+    print("!"*76)
+    if os.environ.get("REELKIT_REQUIRE_BRAND")=="1":sys.exit("REELKIT_REQUIRE_BRAND=1 but the brand step has no logo")
 if B.get("endcard",True) and (L or B.get("handle") or B.get("cta")): j["outro"]={"dur":2.4,**j.get("outro",{}),"handle":B.get("handle",""),"cta":B.get("cta","")}
 else: j.pop("outro",None)
 json.dump(B,open(f"{p}/brand.json","w"),ensure_ascii=False,indent=1);save(p,j);load(p)
