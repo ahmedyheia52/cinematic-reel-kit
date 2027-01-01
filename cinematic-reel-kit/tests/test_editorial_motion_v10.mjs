@@ -1,25 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {editorial} from '../engine/editorial-motion.js';
-function mock(){const calls=[];return {calls,save(){},restore(){},beginPath(){},arc(...a){calls.push(['arc',...a])},stroke(){calls.push(['stroke'])},fill(){calls.push(['fill'])},moveTo(){},lineTo(){calls.push(['line'])},set globalAlpha(v){},set strokeStyle(v){},set fillStyle(v){},set lineWidth(v){}}}
-test('editorial motion draws measured circular editorial graphics',()=>{const g=mock();editorial(g,{visualStyle:'editorial_motion',_e:4,_t:0},1,1);assert.ok(g.calls.some(x=>x[0]==='arc'));assert.ok(g.calls.some(x=>x[0]==='line'));});
-test('cinematic scenes remain visually untouched by editorial layer',()=>{const g=mock();editorial(g,{visualStyle:'cinematic_3d',_e:4,_t:0},1,1);assert.equal(g.calls.length,0);});
-test('infographic, speaker focus and hybrid draw without browser-specific APIs',()=>{for(const visualStyle of ['infographic_motion','speaker_focus','hybrid']){const g=mock();editorial(g,{visualStyle,_e:4,_t:0},1,1);assert.ok(g.calls.length>0)}});
-test('the three infographic compositions each draw their own graphic',()=>{
-  const draw=(variant)=>{const calls=[];const g={calls,save(){},restore(){},beginPath(){},arc(...a){calls.push('arc')},stroke(){calls.push('stroke')},fill(){calls.push('fill')},moveTo(){},lineTo(){calls.push('line')},fillRect(){calls.push('rect')},set globalAlpha(v){},set strokeStyle(v){},set fillStyle(v){},set lineWidth(v){}};editorial(g,{visualStyle:'infographic_motion',infographic:variant,_e:4,_t:0},1,1);return calls};
-  const multiply=draw('multiply'),months=draw('months'),compass=draw('compass'),ruler=draw('ruler');
-  for(const c of [multiply,months,compass])assert.ok(c.length>0);
-  assert.ok(multiply.filter(x=>x==='rect').length>0);      // measured bars
-  assert.ok(months.filter(x=>x==='rect').length>multiply.filter(x=>x==='rect').length); // twelve tiles
-  assert.equal(compass.filter(x=>x==='rect').length,0);     // direction, no tiles
+// Records the draw calls an infographic composition makes, with no browser canvas present.
+function canvas(){
+  const calls=[];
+  return {calls,
+    save(){},restore(){},beginPath(){},closePath(){},
+    arc(...a){calls.push('arc')},stroke(){calls.push('stroke')},fill(){calls.push('fill')},
+    moveTo(){},lineTo(){calls.push('line')},
+    fillRect(){calls.push('rect')},strokeRect(){calls.push('rect')},
+    fillText(){calls.push('text')},measureText(t){return {width:(''+t).length*24}},
+    set globalAlpha(v){},set strokeStyle(v){},set fillStyle(v){},set lineWidth(v){}};
+}
+function draw(style,variant,pal){
+  const g=canvas();
+  editorial(g,{visualStyle:style,infographic:variant,_e:4,_t:0},1,1,pal);
+  return g.calls;
+}
+test('editorial motion draws measured circular editorial graphics',()=>{
+  const calls=draw('editorial_motion');
+  assert.ok(calls.includes('arc'));assert.ok(calls.includes('line'));
+});
+test('cinematic scenes remain visually untouched by editorial layer',()=>{
+  assert.equal(draw('cinematic_3d').length,0);
+});
+test('infographic, speaker focus and hybrid draw without browser-specific APIs',()=>{
+  for(const visualStyle of ['infographic_motion','speaker_focus','hybrid'])assert.ok(draw(visualStyle).length>0);
+});
+test('each infographic composition draws its own graphic',()=>{
+  const multiply=draw('infographic_motion','multiply'),months=draw('infographic_motion','months'),
+        referent=draw('infographic_motion','referent'),ruler=draw('infographic_motion','ruler');
+  for(const c of [multiply,months,referent])assert.ok(c.length>0);
+  assert.ok(multiply.filter(x=>x==='arc').length>=12);   // three dots against nine, same deed
+  assert.ok(multiply.filter(x=>x==='text').length>=4);   // both pans are named, and the multiplier
+  assert.ok(months.filter(x=>x==='rect').length>=2);     // two month tiles: sacred, then great
+  assert.equal(referent.filter(x=>x==='rect').length,0); // the clause is set in type, no tiles
+  assert.ok(referent.filter(x=>x==='text').length>=3);   // pronoun, its referent, the attribution
   assert.notEqual(months.length,ruler.length);
 });
 test('an unknown composition falls back to the measured ruler composition',()=>{
-  const draw=(variant)=>{const calls=[];const g={calls,save(){},restore(){},beginPath(){},arc(){calls.push('arc')},stroke(){calls.push('stroke')},fill(){},moveTo(){},lineTo(){calls.push('line')},fillRect(){calls.push('rect')},set globalAlpha(v){},set strokeStyle(v){},set fillStyle(v){},set lineWidth(v){}};editorial(g,{visualStyle:'infographic_motion',infographic:variant,_e:4,_t:0},1,1);return calls.length};
-  assert.equal(draw('nope'),draw(undefined));
+  assert.equal(draw('infographic_motion','nope').length,draw('infographic_motion',undefined).length);
 });
 test('the palette argument is accepted and used without a browser canvas',()=>{
-  const calls=[];const g={calls,save(){},restore(){},beginPath(){},arc(){calls.push('arc')},stroke(){calls.push('stroke')},fill(){},moveTo(){},lineTo(){calls.push('line')},fillRect(){calls.push('rect')},set globalAlpha(v){},set strokeStyle(v){},set fillStyle(v){calls.push(v)},set lineWidth(v){}};
-  editorial(g,{visualStyle:'infographic_motion',infographic:'multiply',_e:4,_t:0},1,1,{accent:'#123456',cream:'#abcdef',ink:'#0a0b0c'});
-  assert.ok(calls.includes('#123456'));
+  const used=[];const g=canvas();
+  g.fillStyle=null;
+  const recording={...g,set fillStyle(v){used.push(v)}};
+  editorial(recording,{visualStyle:'infographic_motion',infographic:'multiply',_e:4,_t:0},1,1,{accent:'#123456',cream:'#abcdef',ink:'#0a0b0c'});
+  assert.ok(used.includes('#123456'));
 });
