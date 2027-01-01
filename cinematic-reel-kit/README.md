@@ -134,6 +134,16 @@ Plan beats may set `cardPlacement` / `cardY` and `typographyStyle`, plus the exi
 | quiet | Cairo 600 | Noto Naskh Arabic Bold, 1.22×, same ink, calm reveal |
 | statement | Cairo 800 | Noto Kufi Arabic Bold, 1.40×, accent |
 
+## V10.3 caption focus, bottom-anchored backdrop and infographic compositions
+
+Three changes to the caption and infographic layers, driven by the scene the Director already compiles:
+
+- **One ink per caption line.** `drawAdaptive` measures the line's whole envelope once and picks a single ink for it, so a line can never mix cream and near-black words. The palette's accent still wins on the portrait style where it is legible on the page colour.
+- **Bottom-anchored caption backdrop.** In full-frame scenes the darkening is anchored at the bottom edge and rises only as far as the caption band needs (never above 62% of the frame height) and never past the measured head position from `head.json`. It is the caption backdrop, not filler for the frame.
+- **Infographic compositions.** An infographic beat may name its own composition with `"infographic": "multiply" | "months" | "compass"` (default `ruler`, the previous single composition). `multiply` draws three measured bars of one deed across the sacred months, `months` draws the twelve months as a grid with four set apart, `compass` draws a direction rose whose needle settles. Each fills the page and takes its colours from the scene palette. `director.py` validates the key and writes it to the scene; an unknown value fails the compile.
+
+Typography style is already per beat (`typographyStyle`: `cinematic`, `editorial`, `quiet`, `statement`), so the type can vary scene to scene inside one reel.
+
 ## Tests
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py'

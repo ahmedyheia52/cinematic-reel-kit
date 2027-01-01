@@ -6,7 +6,7 @@ function line(g,x1,y1,x2,y2,color=RED,w=2,a=1){g.save();g.globalAlpha=a;g.stroke
 function circle(g,x,y,r,color=RED,w=3,a=1,fill=false){g.save();g.globalAlpha=a;g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.arc(x,y,r,0,Math.PI*2);if(fill){g.fillStyle=color;g.fill()}else g.stroke();g.restore()}
 function ruler(g,x,y,width,t,color=INK){line(g,x,y,x+width,y,color,2,.75);for(let i=0;i<=40;i++){let xx=x+width*i/40,h=i%5===0?24:10;line(g,xx,y-h/2,xx,y+h/2,i%5===0?RED:color,i%5===0?2:1,.6)}let p=ease(t)*width;circle(g,x+p,y,12,RED,2,1,true);line(g,x+p,y+12,x+p,y+38,RED,2,.9)}
 function dots(g,t){for(let i=0;i<34;i++){let x=65+(i*137)%950,y=260+((i*83)%1350),phase=(t*1.1+i*.37)%1,r=2+4*phase;circle(g,x,y,r,i%3?RED:CREAM,1,.12+.5*phase,true)}}
-function editorial(g,s,t,u){const kind=s.visualStyle||'cinematic_3d';if(!['editorial_motion','infographic_motion','speaker_focus','hybrid'].includes(kind))return;
+function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const AC=(pal&&pal.accent)||RED,CREAM_=(pal&&pal.cream)||CREAM,INK_=(pal&&pal.ink)||INK;if(!['editorial_motion','infographic_motion','speaker_focus','hybrid'].includes(kind))return;
  const p=clamp(u/Math.max(.8,(s._e-s._t)),0,1),enter=ease(p/.22),exit=1-ease((p-.84)/.16);g.save();g.globalAlpha=clamp(enter*exit);
  // fine editorial frame and moving registration marks
  line(g,58,172,1022,172,kind==='infographic_motion'?INK:RED,2,.55);line(g,58,1748,1022,1748,INK,1,.28);
@@ -22,8 +22,50 @@ function editorial(g,s,t,u){const kind=s.visualStyle||'cinematic_3d';if(!['edito
    // restrained floating registration dots
    for(let i=0;i<7;i++){let a=i*Math.PI*2/7+p*.3;circle(g,540+Math.cos(a)*(r+65),890+Math.sin(a)*(r+65),3,RED,1,.75,true)}
  }
- if(kind==='infographic_motion'||kind==='hybrid'){
-   ruler(g,135,1510,810,p,INK);
+ if(kind==='infographic_motion'){
+   const variant=s.infographic||'ruler';
+   if(variant==='multiply'){
+     // Three measures of the same deed: the bar triples inside the sacred months.
+     const base=1560,left=110,right=970,w=(right-left)/3;
+     line(g,left,base,right,base,INK_,2,.8);
+     [1,2,3].forEach((k,i)=>{
+       const grow=ease(clamp((p-i*.18)/.42)),h=k*215*grow,x=left+w*i+w*.10,bw=w*.80;
+       g.save();g.globalAlpha=.9;
+       g.fillStyle=i===2?AC:INK_;
+       g.fillRect(x,base-h,bw,h);
+       g.globalAlpha=.55;g.fillStyle=i===2?AC:CREAM_;
+       for(let d=0;d<k*3;d++){const yy=base-h+18+((h-28)/(k*3))*d;circle(g,x+bw/2,yy,5,i===2?AC:INK_,1,.8,true)}
+       g.restore();
+     });
+     for(let i=0;i<4;i++)line(g,left,base+34+i*16,right,base+34+i*16,AC,1,.18);
+   }else if(variant==='months'){
+     // Twelve months, four of them set apart as sacred.
+     const cols=4,rows=3,tw=190,th=132,gx=30,gy=36,x0=(1080-(cols*tw+(cols-1)*gx))/2,y0=720;
+     for(let i=0;i<12;i++){
+       const c=i%cols,r=Math.floor(i/cols),x=x0+c*(tw+gx),y=y0+r*(th+gy);
+       const sacred=[0,3,6,9].includes(i),on=ease(clamp((p-i*.05)/.3));
+       g.save();g.globalAlpha=sacred?.92:.34;
+       g.fillStyle=sacred?AC:INK_;
+       g.fillRect(x,y,tw,th);
+       g.globalAlpha=sacred?.95:.5;g.fillStyle=sacred?CREAM_:INK_;
+       g.fillRect(x+14,y+th-22,tw-28,4);
+       g.restore();
+       if(sacred&&on>0){circle(g,x+tw/2,y+th/2,10+6*on,CREAM_,2,.9)}
+     }
+     line(g,x0,y0+rows*(th+gy)+6,x0+cols*tw+(cols-1)*gx,y0+rows*(th+gy)+6,INK_,2,.5);
+   }else if(variant==='compass'){
+     // Direction: a needle settles on the straight path.
+     const cx=540,cy=1000,r=300;
+     circle(g,cx,cy,r,INK_,2,.7);circle(g,cx,cy,r-26,AC,1,.35);
+     for(let i=0;i<24;i++){const a=i*Math.PI*2/24,major=i%6===0;
+       line(g,cx+Math.cos(a)*(r+6),cy+Math.sin(a)*(r+6),cx+Math.cos(a)*(r+(major?34:20)),cy+Math.sin(a)*(r+(major?34:20)),major?AC:INK_,major?3:1,.7)}
+     const ang=-Math.PI/2+Math.sin(p*Math.PI*1.6)*.9;
+     const nx=cx+Math.cos(ang)*(r-56),ny=cy+Math.sin(ang)*(r-56);
+     line(g,cx,cy,nx,ny,AC,6,.95);
+     circle(g,nx,ny,9,AC,1,1,true);circle(g,cx,cy,12,INK_,2,.9);
+     for(let i=0;i<3;i++)line(g,cx-r*.5,cy+r+40+i*18,cx+r*.5,cy+r+40+i*18,AC,2,.35-i*.08);
+   }
+   ruler(g,135,1510,810,p,INK_);
    const base=1130;for(let i=0;i<5;i++){let amp=22+((i*13)%35),y=base+i*25;g.save();g.globalAlpha=.34;g.strokeStyle=i===2?RED:INK;g.lineWidth=1.4;g.beginPath();for(let x=0;x<=810;x+=8){let yy=y+Math.sin(x*.018+i*.7+p*4)*amp*(.3+p*.7);if(x===0)g.moveTo(135+x,yy);else g.lineTo(135+x,yy)}g.stroke();g.restore()}
  }
  if(kind==='editorial_motion')dots(g,p);

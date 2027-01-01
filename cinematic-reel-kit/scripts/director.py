@@ -40,6 +40,7 @@ TRANSITIONS={'hard_cut','match_cut','soft_dissolve','dip_black','dip_color','lig
 SHOTS={'wide','medium','detail','hero','overhead','locked','push','pull','arc','reveal'} | NEW_SHOTS
 LIGHTS={'natural','low_key','hope','soft','silhouette'}
 MOODS={'reflection','tension','hope','story','prayer','emphasis','neutral'}
+INFOGRAPHICS={'ruler','multiply','months','compass'}
 MOTIONS={'classic','still','fade','fade_up','focus_in','weight_drop','scale_hit','soft_shake','light_sweep','word_hold','ink_reveal','mask_wipe','breath','float_in','phrase_replace'} | NEW_TEXT
 PALETTES={
  'faith':dict(accent='#0D7457',light='#E6C47F',color='#103D30',dark='#081713',cream='#F4EFE4',ink='#111B16'),
@@ -312,6 +313,9 @@ def compile_plan(p,j,rows,plan,footage):
                 if near:s['captionFaces']=[x['face'] for x in near]
         if composite:
             s['composite']=composite
+        if b.get('infographic'):
+            if b['infographic'] not in INFOGRAPHICS:die(f'Beat {i}: unknown infographic composition {b["infographic"]}')
+            s['infographic']=b['infographic']
 
         elif not prop and not source:s['textMotion']='fade'
         scenes.append(s);decision={'scene':i+1,'at':s['at'],'range':[a,e],'visual':prop or b.get('broll') or source or 'text','transition':transition,'mood':mood,'reason':str(b.get('reason','editorial choice'))[:240],'pacing':b.get('pacing'),'visualStyle':visual_style,'styleReason':style_info['reason'],'styleScores':style_info['scores']};decisions.append(decision);style_decisions.append({'scene':i+1,'style':visual_style,'reason':style_info['reason'],'scores':style_info['scores']});previous=s

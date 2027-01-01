@@ -143,16 +143,22 @@ function drawAdaptive(g,sc,t){
  g.textAlign='center';g.textBaseline='alphabetic';
  for(const l of group.lines){
   const k=l.scale,sg=l.rtl?-1:1;let x=l.x-sg*l.tot*k/2;
-  for(const i of order(l.ws,l.rtl)){
-   const w=l.ws[i],mid=x+sg*w.w*k/2;x+=sg*(w.w+l.gap)*k;
+  // One ink for the whole line: measured over the line's own envelope, so a
+  // single line can never mix cream and near-black words.
+  const order_=order(l.ws,l.rtl),pos=[];
+  {let cx=x;for(const i of order_){pos[i]=cx+sg*l.ws[i].w*k/2;cx+=sg*(l.ws[i].w+l.ws[i].gap)*k}
+   let left=Infinity,right=-Infinity,up=0,dn=0;
+   for(const i of order_){const w=l.ws[i];left=Math.min(left,pos[i]-w.w*k/2);right=Math.max(right,pos[i]+w.w*k/2);up=Math.max(up,w.up*k);dn=Math.max(dn,w.dn*k)}
+   const lineCand=[normal.text,accent.text,theme.light,theme.cream,theme.ink,'#FFFFFF','#000000'];
+   const portraitAccent=sc.visualStyle===PORTRAIT_STYLE&&con(theme.accent,theme.cream)>=4.5?theme.accent:null;
+   l.ink=portraitAccent||pixelInk(g,left,l.y-up,Math.max(1,right-left),Math.max(1,up+dn),lineCand);
+  }
+  for(const i of order_){
+   const w=l.ws[i],mid=pos[i];x+=sg*(w.w+l.gap)*k;
    if(t<w.at)continue;
    const age=t-w.at,p=cl(age/w.reveal),ease=1-(1-p)**3,pulse=1+w.pulse*Math.sin(Math.PI*cl(age/.42));
-   g.save();g.globalAlpha=alpha*ease;g.direction=AR.test(w.t)?'rtl':'ltr';g.font=w.weight+' '+(w.px*k)+'px '+w.font+', Cairo';const preferred=w.accent?accent.text:normal.text,box=[mid-w.w*k/2,l.y-w.up*k,w.w*k,(w.up+w.dn)*k],cand=[preferred,accent.text,normal.text,theme.light,theme.cream,theme.ink,'#FFFFFF','#000000'];
-   // The portrait style prints its accent sentence on the palette's own page
-   // colour, so the accent survives where it is legible; measured pixel ink
-   // still wins wherever the real pixels underneath cannot carry it.
-   const accentInk=w.accent&&sc.visualStyle===PORTRAIT_STYLE&&con(theme.accent,theme.cream)>=4.5?theme.accent:null;
-   g.fillStyle=accentInk||pixelInk(g,box[0],box[1],box[2],box[3],cand);
+   g.save();g.globalAlpha=alpha*ease;g.direction=AR.test(w.t)?'rtl':'ltr';g.font=w.weight+' '+(w.px*k)+'px '+w.font+', Cairo';
+   g.fillStyle=l.ink;
    g.translate(mid,l.y+(1-ease)*5);g.scale(pulse,pulse);g.fillText(w.t,0,0);g.restore();
   }
  }g.restore();
@@ -173,10 +179,20 @@ async function loadBroll(s,t){
   const key=bk(s,t);
   if(!BC.has(key)){BC.set(key,await im('/broll/'+key+'.jpg'));}
 }
-let HD=null;if(J.scenes.some(s=>s.footage=='cutout'))HD=await(await fetch('/head.json')).json();
+let HD=null;if(J.scenes.some(s=>s.footage=='cutout'||s.footage==='full')){try{HD=await(await fetch('/head.json')).json()}catch(_){HD=null}}
 /* The picture moves in a little on the scene's key word, like a cameraman reacting to it. */
 function punch(sc,u){if(sc.punch===false||J.punch===false)return 1;if(sc._p===undefined){const l=sc._l.L.find(l=>l.k>700&&!l.group)||null,at=typeof sc.punch=='number'?out(sc.punch):l?l.ws[0].at:null;sc._p=at==null||at-sc._t<.35?null:at-sc._t}return sc._p==null?1:1+(J.calm?.035*io((u-sc._p)/1.1):.075*out5((u-sc._p+.05)/.4))}
-function full(g,b,u,sc,p=P){const o=sc.full||J.full||{},m=speakerMotion(sc.speakerShot,u,sc._e-sc._t),z=(o.scale||1)*(sc.speakerShot?m.zoom:1+Math.min(6,Math.max(0,u))*.012)*punch(sc,u),dy=o.y||0,dx=(o.x||0)+m.x;g.fillStyle=p.dark;g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(b,Math.min(0,Math.max(W-W*z,540-540*z+dx)),560-560*z+dy,W*z,H*z);const d=rgb(p.dark);const D0=FT-200;let r=g.createLinearGradient(0,D0,0,D0+600);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.36,`rgba(${d},.8)`);r.addColorStop(.6,`rgba(${d},.97)`);r.addColorStop(1,`rgba(${d},1)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
+function full(g,b,u,sc,p=P){const o=sc.full||J.full||{},m=speakerMotion(sc.speakerShot,u,sc._e-sc._t),z=(o.scale||1)*(sc.speakerShot?m.zoom:1+Math.min(6,Math.max(0,u))*.012)*punch(sc,u),dy=o.y||0,dx=(o.x||0)+m.x;g.fillStyle=p.dark;g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(b,Math.min(0,Math.max(W-W*z,540-540*z+dx)),560-560*z+dy,W*z,H*z);const d=rgb(p.dark);
+ // Caption backdrop: it starts under the measured head position, so the darkening
+ // never crosses his face or chest; it is a caption backdrop, not filler.
+ const headTop=HD?HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n||0)))][1]:null;
+ const faceBottom=headTop!=null?headTop+0.34*H:null;
+ // Anchored at the bottom edge and shallow: it rises only as far as the caption
+ // band needs, and never past the measured head.
+ const capTop=(sc._l&&sc._l.t1)||FT;
+ let D0=Math.min(capTop-40,H-320);D0=Math.max(D0,H*0.62);
+ if(faceBottom!=null)D0=Math.max(D0,faceBottom+24);
+ let r=g.createLinearGradient(0,D0,0,H);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.45,`rgba(${d},.55)`);r.addColorStop(.75,`rgba(${d},.88)`);r.addColorStop(1,`rgba(${d},.96)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
 const back2=(m,p=P)=>con(p.accent,m=='dark'?p.dark:p.cream)>1.3?p.accent:m=='dark'?p.light:p.accentText;
 const CB=A.card||[0,60,1080,1150];
 function card(g,b,u,m,sc,p=P){
@@ -376,7 +392,7 @@ function scene(g,i,t,visualOnly=false,footageTime=t){
    speakerComposite(g,f,s.composite,W,H,{head,light:theme.light,motion:speakerMotion(s.speakerShot,u,s._e-s._t),crop:CB,cardRect:s._card?.rect});
  }
  if(!COLOR_V7&&(combo||s.broll))textContrast(g,W,H);
- drawEditorialMotion(g,s,t,u);
+ drawEditorialMotion(g,s,t,u,P);
  g.restore();if(!visualOnly)overlay(g,s,t);
 }
 function overlay(g,s,t){if(s.outro)return;g.save();
