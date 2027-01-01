@@ -12,7 +12,7 @@ import {hasCard,cardGeometry,drawFramedCard,cardTransitionNeedsCut} from './edit
 import {renderProfile,rasterSize,surface} from './render-profiles.js';
 import {RenderLRU,memoryProfile,releaseCanvas} from './render-memory.js';
 import {editorial as drawEditorialMotion} from './editorial-motion.js';
-import {STYLE as PORTRAIT_STYLE,HEAD_TOP as PORTRAIT_HEAD_TOP,portraitGeometry,portraitScale,headExtent,drawDisc,drawTicks,clipPortrait} from './editorial-portrait.js';
+import {STYLE as PORTRAIT_STYLE,HEAD_TOP as PORTRAIT_HEAD_TOP,portraitGeometry,portraitScale,headExtent,neckLine,drawDisc,drawTicks,clipPortrait} from './editorial-portrait.js';
 const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
 const COLOR_V7=J.paletteMode==='auto_scene'||J.paletteMode==='brand'||J.editing?.version>=7||J.visualStyle==='cinematic_world';
@@ -201,15 +201,24 @@ function portraitOf(sc,n,b){
  if(sc._portrait)return sc._portrait;
  const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))];
  const headTop=Number.isFinite(sc.headTop)?sc.headTop:PORTRAIT_HEAD_TOP;
- const geo=portraitGeometry({headTop,cx:h[0],W});
- const s=portraitScale(portraitHeadWidth(b,h[1])||W*.19,geo.r,sc.portraitFill||.52);
- sc._portrait={...geo,s,ox:geo.cx-h[0]*s,oy:geo.headTop-h[1]*s};
+ const geo=portraitGeometry({headTop,cx:h[0],W,H});
+ const headW=portraitHeadWidth(b,h[1])||W*.19;
+ const s=portraitScale(headW,geo.r,sc.portraitFill||.50);
+ sc._portrait={...geo,s,ox:geo.cx-h[0]*s,oy:geo.headTop-h[1]*s,neckY:neckLine(geo,headW*s)};
  return sc._portrait;
 }
 function cutoutPortrait(g,b,n,sc,p){
  const geo=portraitOf(sc,n,b);
  drawDisc(g,geo,p);
- clipPortrait(g,geo,()=>{g.imageSmoothingQuality='high';g.drawImage(b,geo.ox,geo.oy,W*geo.s,H*geo.s)});
+ // The head is contained by the disc; below the neck the real body is drawn
+ // free so the shoulders and chest come out of the circle, as in the source look.
+ const mono=!!(sc.portraitMono??J.portraitMono);
+ clipPortrait(g,geo,()=>{
+  g.imageSmoothingQuality='high';
+  if(mono)g.filter='grayscale(1)';
+  g.drawImage(b,geo.ox,geo.oy,W*geo.s,H*geo.s);
+  if(mono)g.filter='none';
+ },{neckY:geo.neckY});
  drawTicks(g,geo,p,{count:sc.portraitTicks||72,major:sc.portraitMajor||6});
 }
 function cutout(g,b,n,u,m,sc,p=P){

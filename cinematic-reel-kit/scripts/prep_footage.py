@@ -3,6 +3,7 @@
  --bw            clean black and white                                       --denoise 0..1 temporal denoise (old tape 0.8, phone 0.2)
  --caption x,y,w,h  remove light burned-in captions inside this box (source px)   --crop x,y,w,h   use only this part of the source (px)
  --focus X       horizontal centre 0..1 when a landscape source is cropped to 9:16   --cutout   also cut the person out (only for crisp footage)
+ --color    keep the cut-out in colour (editorial_portrait needs this)
  --rows A,B      part of the 1080x1920 frame shown inside the card, default 60,1210     --preview    only 6 frames, writes prep.jpg
 Never use AI face restoration on real people: it invents features."""
 from runtime_budget import limit_native_threads
@@ -10,7 +11,7 @@ RUNTIME=limit_native_threads()
 import argparse,os,shutil,numpy as np,cv2
 from common import *
 if RUNTIME["low_memory"]:cv2.setNumThreads(RUNTIME["cpu_threads"])
-a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a=a.parse_args()
+a=argparse.ArgumentParser();a.add_argument("p");a.add_argument("--scan",type=float,default=0);a.add_argument("--lift",type=float,default=0);a.add_argument("--bw",action="store_true");a.add_argument("--denoise",type=float,default=.3);a.add_argument("--caption");a.add_argument("--crop");a.add_argument("--focus",type=float,default=.5);a.add_argument("--cutout",action="store_true");a.add_argument("--color",action="store_true");a.add_argument("--rows");a.add_argument("--preview",action="store_true");a=a.parse_args()
 p=a.p;j=load(p);A=j["auto"];f=f"{p}/{j['src']}";i=probe(f);W,H=i["w"],i["h"]
 cx,cy,cw,ch=map(int,a.crop.split(",")) if a.crop else (0,0,W,H)
 wide=cw/ch>.62
@@ -63,7 +64,7 @@ while True:
         R=np.zeros((1920,1080),np.uint8);R[:h]=al[:h];rows=np.where((R>128).sum(1)>40)[0]
         if len(rows): t=rows[0];xs=np.where((R[t:t+130]>128).any(0))[0];hd.append((float(xs.mean()),float(t)))
         else: hd.append(hd[-1] if hd else (540.,500.))
-        Y3=cv2.cvtColor(F,cv2.COLOR_BGR2GRAY) if j.get("cutoutBW",True) else None;Image.fromarray(np.dstack([Y3]*3+[R]) if Y3 is not None else np.dstack([F[...,::-1],R]),"RGBA").save(f"{p}/p/{n}.webp",quality=88,method=0)
+        Y3=cv2.cvtColor(F,cv2.COLOR_BGR2GRAY) if (j.get("cutoutBW",True) and not a.color and not j.get("cutoutColor")) else None;Image.fromarray(np.dstack([Y3]*3+[R]) if Y3 is not None else np.dstack([F[...,::-1],R]),"RGBA").save(f"{p}/p/{n}.webp",quality=88,method=0)
     n+=1
 v.stdout.close()
 if v.wait()!=0:raise RuntimeError("Footage decode failed; do not use partial frames")

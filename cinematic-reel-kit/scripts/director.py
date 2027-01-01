@@ -13,6 +13,22 @@ from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, 
 from broll import load_catalog
 from visual_styles_v10 import classify_style,validate_style,STYLES,PAGE_STYLES,CUTOUT_STYLES,PORTRAIT_HEAD_TOP,portrait_zone
 
+def cutout_colour(p,n):
+    """True when the prepared cut-out frame still holds colour. The portrait
+    style shows the real speaker in colour, so a luminance-only mask is refused."""
+    from PIL import Image
+    f=Path(p)/'p'/f'{int(n)}.webp'
+    if not f.is_file():return None
+    try:
+        im=Image.open(f).convert('RGB')
+    except Exception:
+        return None
+    w,h=im.size;px=im.load();worst=0
+    for y in range(max(1,h//10),h,max(1,h//20)):
+        for x in range(max(1,w//10),w,max(1,w//20)):
+            r,g,b=px[x,y];worst=max(worst,abs(r-g)+abs(g-b))
+    return worst>6
+
 CARD_PLACEMENTS=('top','middle','bottom')
 TYPOGRAPHY_STYLES=('cinematic','editorial','quiet','statement')
 
@@ -309,6 +325,10 @@ def compile_plan(p,j,rows,plan,footage):
     j['scenes']=scenes
     if v6:
         quality=qc_scenes(p,j,rows,decisions);write(p/'director-qc.json',quality)
+    for i,s in enumerate(scenes):
+        if s.get('visualStyle') in CUTOUT_STYLES and s.get('footage')=='cutout':
+            colour=cutout_colour(p,round(s['at']*A['fps']))
+            if colour is False:die(f'Scene {i+1}: {s["visualStyle"]} shows the real speaker in colour; re-run prep_footage.py PROJECT --cutout --color')
     # Assign positions after visual QC, including card downgrades. Old V9
     # project.json without a position retains the original bottom default.
     for scene,decision in zip(scenes,decisions):

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {STYLE,portraitGeometry,portraitTicks,portraitScale,headExtent,headBand,drawDisc,drawTicks,clipPortrait} from '../engine/editorial-portrait.js';
+import {STYLE,HEAD_TOP,portraitGeometry,portraitTicks,portraitScale,headExtent,headBand,neckLine,drawDisc,drawTicks,clipPortrait} from '../engine/editorial-portrait.js';
 import {editorial} from '../engine/editorial-motion.js';
 
 const W=1080,H=1920;
@@ -18,23 +18,25 @@ function mock(){
 }
 
 test('disc is measured from the frame and sits below the caption band',()=>{
-  const geo=portraitGeometry({headTop:1080,W,H});
-  assert.equal(geo.r,Math.round(W*0.38));
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
+  assert.equal(geo.r,Math.round(W*0.42));
   assert.equal(geo.cx,540);
-  assert.ok(Math.abs(geo.cy-(1080+geo.r*0.72))<1e-9);
-  assert.ok(geo.top>238+500,'disc top stays below the caption band');
+  assert.ok(Math.abs(geo.top-(HEAD_TOP-geo.r*0.20))<1e-9,'the disc reaches just above the head');
+  assert.ok(Math.abs(geo.cy-(geo.top+geo.r))<1e-9);
+  assert.ok(geo.top>238+600,'disc top stays below the caption band');
   assert.ok(geo.bottom<=H,'disc stays inside the frame');
+  assert.equal(geo.W,W);assert.equal(geo.H,H);
 });
 
 test('an off-centre head keeps the whole disc inside the frame',()=>{
-  const left=portraitGeometry({headTop:1080,cx:40,W,H});
-  const right=portraitGeometry({headTop:1080,cx:1040,W,H});
+  const left=portraitGeometry({headTop:HEAD_TOP,cx:40,W,H});
+  const right=portraitGeometry({headTop:HEAD_TOP,cx:1040,W,H});
   assert.ok(left.cx>=left.r,'left edge clamped');
   assert.ok(right.cx+right.r<=W,'right edge clamped');
 });
 
 test('ticks are evenly spaced on the disc circumference, two fixed lengths',()=>{
-  const geo=portraitGeometry({headTop:1080,W,H});
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
   const t=portraitTicks(geo);
   assert.equal(t.length,72);
   const step=2*Math.PI/72;
@@ -66,7 +68,7 @@ test('head width is measured from the real alpha mask, not assumed',()=>{
 });
 
 test('the disc and the ticks are painted with the palette, never a literal',()=>{
-  const geo=portraitGeometry({headTop:1080,W,H});
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
   const g=mock();drawDisc(g,geo,PAL);
   const arc=g.calls.find(c=>c[0]==='arc');
   assert.deepEqual(arc.slice(1),[geo.cx,geo.cy,geo.r,0,Math.PI*2]);
@@ -80,13 +82,27 @@ test('the disc and the ticks are painted with the palette, never a literal',()=>
 });
 
 test('the real portrait is clipped into the disc',()=>{
-  const geo=portraitGeometry({headTop:1080,W,H});
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
   const g=mock();let painted=false;
   clipPortrait(g,geo,()=>{painted=true});
   assert.ok(painted,'the caller paints inside the clip');
   const arc=g.calls.find(c=>c[0]==='arc');
   assert.deepEqual(arc.slice(1),[geo.cx,geo.cy,geo.r,0,Math.PI*2],'a full circle, not an arc');
   assert.ok(g.calls.some(c=>c[0]==='clip'));
+});
+
+test('only the head is held by the disc; the body below the neck comes out of it',()=>{
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
+  const neck=neckLine(geo,420);
+  assert.ok(Math.abs(neck-(HEAD_TOP+420*1.3))<1e-9,'the neck line is measured from the real head');
+  assert.ok(neck<geo.bottom,'the shoulders fall inside the disc vertical range, so they must be released');
+  const g=mock();clipPortrait(g,geo,()=>{},{neckY:neck});
+  const rect=g.calls.find(c=>c[0]==='rect');
+  assert.ok(rect,'an open region below the neck is added to the clip');
+  assert.deepEqual(rect.slice(1),[0,neck,W,H-neck]);
+  const g2=mock();clipPortrait(g2,geo,()=>{},{neckY:neck});
+  const arc=g2.calls.findIndex(c=>c[0]==='arc'),box=g2.calls.findIndex(c=>c[0]==='rect'),clip=g2.calls.findIndex(c=>c[0]==='clip');
+  assert.ok(arc<box&&box<clip,'circle and body region are one clip path');
 });
 
 test('the portrait style draws no empty ornament layer of its own',()=>{
@@ -102,5 +118,7 @@ test('engine contract: the style is selectable, masked and captioned in two tier
   assert.ok(src.includes('cutoutPortrait('),'cutout scenes route to the portrait renderer');
   assert.ok(src.includes('clipPortrait('),'the portrait is clipped into the disc');
   assert.ok(src.includes("tier==='kicker'")&&src.includes("tier==='sentence'"),'two caption tiers');
+  assert.ok(src.includes('neckY'),'the head-only mask is wired into the renderer');
+  assert.ok(src.includes('grayscale'),'monochrome stays an explicit opt-in, not the default');
   assert.ok(!/editorial_portrait[^\n]*#C8102E/.test(src),'no fixed accent colour for the new style');
 });

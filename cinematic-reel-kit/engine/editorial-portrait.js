@@ -13,16 +13,19 @@ const TAU=Math.PI*2;
 
 // Default head top in the logical 1080x1920 frame: low enough to leave the
 // caption band free above the disc.
-export const HEAD_TOP=1080;
+export const HEAD_TOP=1020;
+// How far the disc reaches above the head, as a fraction of its radius.
+export const DISC_ABOVE_HEAD=0.20;
 
 // Disc geometry. The radius is a fraction of the frame width so the portrait
 // keeps the same weight at every render profile; the head sits a little under
 // the top edge of the disc, the shoulders fill the rest.
-export function portraitGeometry({headTop=HEAD_TOP,cx=540,W=1080,radius=null}={}){
-  const r=Math.round(Number.isFinite(radius)&&radius>0?radius:W*0.38);
+export function portraitGeometry({headTop=HEAD_TOP,cx=540,W=1080,H=1920,radius=null}={}){
+  const r=Math.round(Number.isFinite(radius)&&radius>0?radius:W*0.42);
   const x=clamp(Number.isFinite(cx)?cx:W/2,r+36,W-r-36);
-  const y=headTop+r*0.72;
-  return {cx:x,cy:y,r,top:y-r,bottom:y+r,headTop};
+  const top=headTop-r*DISC_ABOVE_HEAD;
+  const y=top+r;
+  return {cx:x,cy:y,r,top,bottom:y+r,headTop,W,H};
 }
 
 // Evenly spaced radial ticks on the circumference, major every `major` steps.
@@ -43,7 +46,7 @@ export function portraitTicks({cx,cy,r,count=72,major=6,gap=6,minor=20,majorLen=
 // Head width in source pixels -> portrait scale. `fill` is how much of the disc
 // diameter the head occupies; the cutout is scaled so head and shoulders fill
 // the circle instead of leaving a small figure floating inside it.
-export function portraitScale(headWidth,r,fill=.52){
+export function portraitScale(headWidth,r,fill=.50){
   if(!Number.isFinite(headWidth)||headWidth<=0)return 1;
   return clamp(2*r*fill/headWidth,.4,4.5);
 }
@@ -86,7 +89,16 @@ export function drawTicks(g,geo,p,{count=72,major=6}={}){
   return ticks;
 }
 
-// Clip the real cutout into the disc. The caller draws inside `paint`.
-export function clipPortrait(g,geo,paint){
-  g.save();g.beginPath();g.arc(geo.cx,geo.cy,geo.r,0,TAU);g.clip();paint();g.restore();
+// The head is what the disc contains. `neckY` is where the head ends: above it
+// the portrait is clipped to the circle, below it the body is drawn free, so
+// the shoulders and chest come out of the disc instead of being cut by it.
+export function neckLine(geo,headFrameWidth,ratio=1.3){
+  return geo.headTop+Math.max(0,headFrameWidth)*ratio;
+}
+
+// Clip the real cutout: circle for the head, open frame below the neck.
+export function clipPortrait(g,geo,paint,{neckY=null}={}){
+  g.save();g.beginPath();g.arc(geo.cx,geo.cy,geo.r,0,TAU);
+  if(Number.isFinite(neckY))g.rect(0,neckY,geo.W??1080,Math.max(0,(geo.H??1920)-neckY));
+  g.clip();paint();g.restore();
 }

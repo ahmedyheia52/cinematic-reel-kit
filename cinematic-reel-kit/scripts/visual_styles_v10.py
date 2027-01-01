@@ -14,14 +14,16 @@ PAGE_STYLES={'editorial_motion','editorial_portrait','infographic_motion'}
 # Styles that cannot exist without the prepared cutout masks from prep_footage.
 CUTOUT_STYLES={'editorial_portrait'}
 # Logical head top and disc geometry shared with engine/editorial-portrait.js.
-PORTRAIT_HEAD_TOP=1080
-PORTRAIT_RADIUS_RATIO=0.38
+PORTRAIT_HEAD_TOP=1020
+PORTRAIT_RADIUS_RATIO=0.42
+PORTRAIT_DISC_ABOVE_HEAD=0.20
 
 def portrait_zone(top=238,width=1080,head_top=PORTRAIT_HEAD_TOP):
     """Caption band for a portrait scene: the top of the frame down to the disc,
     with room for the disc edge and its ticks. Exact integers, no guessing."""
-    disc_top=round(head_top+PORTRAIT_RADIUS_RATIO*width*0.72-PORTRAIT_RADIUS_RATIO*width)
-    return {'x':84,'y':top,'w':912,'h':max(190,min(640,disc_top-top-96))}
+    r=round(PORTRAIT_RADIUS_RATIO*width)
+    disc_top=head_top-r*PORTRAIT_DISC_ABOVE_HEAD
+    return {'x':84,'y':top,'w':912,'h':int(max(190,min(640,round(disc_top-top-52))))}
 EDITORIAL_PALETTE={'cream':'#F2EBDD','red':'#C8102E','burgundy':'#3A0714','ink':'#171416','muted':'#B9AE9C'}
 
 # Signals are deliberately broad, multilingual, and explainable. They do not claim emotion recognition.

@@ -3,6 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from visual_styles_v10 import (STYLES, PAGE_STYLES, CUTOUT_STYLES, PORTRAIT_HEAD_TOP,
+                               PORTRAIT_RADIUS_RATIO, PORTRAIT_DISC_ABOVE_HEAD,
                                classify_style, validate_style, portrait_zone)
 from director import compile_plan, audit, check_plan
 
@@ -42,8 +43,10 @@ class EditorialPortraitV102Tests(unittest.TestCase):
     def test_caption_band_stays_above_the_disc(self):
         z = portrait_zone()
         self.assertEqual((z['x'], z['y'], z['w']), (84, 238, 912))
-        disc_top = PORTRAIT_HEAD_TOP - 0.38 * 1080 * 0.28
-        self.assertLessEqual(z['y'] + z['h'], disc_top - 40, 'captions never sit on the disc')
+        r = round(PORTRAIT_RADIUS_RATIO * 1080)
+        disc_top = PORTRAIT_HEAD_TOP - r * PORTRAIT_DISC_ABOVE_HEAD
+        self.assertLessEqual(z['y'] + z['h'], disc_top - 44, 'captions clear the disc and its ticks')
+        self.assertIsInstance(z['h'], int)
         self.assertGreaterEqual(z['h'], 190)
 
     def test_director_compiles_and_records_the_style(self):
