@@ -5,7 +5,7 @@
 
 A sixth visual style for the existing Director and renderer, reproducing the circular-portrait reference edit:
 
-- the speaker's **real prepared cutout** (`prep_footage.py --cutout --color`) is masked into a **filled accent disc**: the head sits inside the circle while the shoulders and chest stay outside it, drawn over and below the disc, as in the reference — not a full-body cut, and not a circle drawn beside the speaker;
+- the speaker's **real prepared cutout** (`prep_footage.py --cutout --color --clean`) is masked into a **filled accent disc**: the head sits inside the circle while the shoulders and chest stay outside it, drawn over and below the disc, as in the reference — not a full-body cut, and not a circle drawn beside the speaker;
 - **measured ticks** sit on that disc's own circumference: 72 of them, one every 5°, every sixth major, two fixed lengths;
 - the portrait stays in **colour** unless the edit asks for monochrome (`portraitMono`), and `compile` refuses the style on a luminance-only cutout;
 - the **caption** is two tiers: a thin lead-in line above one large accent sentence;

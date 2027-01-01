@@ -13,6 +13,10 @@ from visual_director import (visual_evidence,speech_features,plan_v6,qc_scenes, 
 from broll import load_catalog
 from visual_styles_v10 import classify_style,validate_style,STYLES,PAGE_STYLES,CUTOUT_STYLES,PORTRAIT_HEAD_TOP,portrait_zone
 
+def cutout_meta(p):
+    try:return json.loads((Path(p)/'cutout-meta.json').read_text())
+    except Exception:return {}
+
 def cutout_colour(p,n):
     """True when the prepared cut-out frame still holds colour. The portrait
     style shows the real speaker in colour, so a luminance-only mask is refused."""
@@ -325,10 +329,12 @@ def compile_plan(p,j,rows,plan,footage):
     j['scenes']=scenes
     if v6:
         quality=qc_scenes(p,j,rows,decisions);write(p/'director-qc.json',quality)
+    meta=cutout_meta(p)
     for i,s in enumerate(scenes):
         if s.get('visualStyle') in CUTOUT_STYLES and s.get('footage')=='cutout':
             colour=cutout_colour(p,round(s['at']*A['fps']))
-            if colour is False:die(f'Scene {i+1}: {s["visualStyle"]} shows the real speaker in colour; re-run prep_footage.py PROJECT --cutout --color')
+            if colour is False:die(f'Scene {i+1}: {s["visualStyle"]} shows the real speaker in colour; re-run prep_footage.py PROJECT --cutout --color --clean')
+            if not meta.get('clean'):die(f'Scene {i+1}: {s["visualStyle"]} needs a cleaned cut-out (solid mask, smooth edge, no detached pieces); re-run prep_footage.py PROJECT --cutout --color --clean')
     # Assign positions after visual QC, including card downgrades. Old V9
     # project.json without a position retains the original bottom default.
     for scene,decision in zip(scenes,decisions):

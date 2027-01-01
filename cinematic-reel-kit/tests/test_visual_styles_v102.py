@@ -10,7 +10,7 @@ from director import compile_plan, audit, check_plan
 WORDS = ['دي', 'كانت', 'سنة', 'واحدة', 'وبعدها', 'بدأت', 'مرحلة', 'جديدة']
 
 
-def project(tmp, masks=True):
+def project(tmp, masks=True, meta=None):
     """A minimal prepared project: words, auto timeline and, optionally, real masks."""
     p = Path(tmp)
     frames = 60
@@ -18,10 +18,14 @@ def project(tmp, masks=True):
          'scenes': [], 'palette': {}}
     words = [{'i': i, 'word': w, 'at': round(i * .3, 3)} for i, w in enumerate(WORDS)]
     if masks:
+        from PIL import Image
         (p / 'p').mkdir(exist_ok=True)
+        frame = Image.new('RGBA', (32, 56), (175, 22, 45, 255))   # a colour frame, not luminance
         for n in range(frames):
-            (p / 'p' / f'{n}.webp').write_bytes(b'RIFF')
+            frame.save(p / 'p' / f'{n}.webp')
         (p / 'head.json').write_text(json.dumps([[540.0, 900.0]] * frames))
+        if meta is not None:
+            (p / 'cutout-meta.json').write_text(json.dumps(meta))
     return p, j, words
 
 
@@ -51,7 +55,7 @@ class EditorialPortraitV102Tests(unittest.TestCase):
 
     def test_director_compiles_and_records_the_style(self):
         with tempfile.TemporaryDirectory() as td:
-            p, j, words = project(td)
+            p, j, words = project(td, meta={'color': True, 'clean': True})
             plan = {'version': 7, 'beats': [{'start': 0, 'end': len(WORDS), 'footage': 'cutout',
                                             'visualStyle': 'editorial_portrait', 'mood': 'story'}]}
             scenes = compile_plan(p, j, words, plan, 'cutout')
@@ -73,9 +77,26 @@ class EditorialPortraitV102Tests(unittest.TestCase):
                 check_plan(plan, words, set())
             self.assertIn('cutout', str(e.exception))
 
-    def test_audit_rejects_a_portrait_scene_that_lost_its_cutout(self):
+    def test_compile_refuses_a_dirty_or_greyscale_cutout(self):
+        # A ragged, ghosting or luminance-only mask is exactly what the style must not ship.
         with tempfile.TemporaryDirectory() as td:
             p, j, words = project(td)
+            plan = {'version': 7, 'beats': [{'start': 0, 'end': len(WORDS), 'footage': 'cutout',
+                                            'visualStyle': 'editorial_portrait', 'mood': 'story'}]}
+            with self.assertRaises(ValueError) as e:
+                compile_plan(p, j, words, plan, 'cutout')
+            self.assertIn('cleaned cut-out', str(e.exception))
+        with tempfile.TemporaryDirectory() as td:
+            p, j, words = project(td, meta={'color': True, 'clean': False})
+            plan = {'version': 7, 'beats': [{'start': 0, 'end': len(WORDS), 'footage': 'cutout',
+                                            'visualStyle': 'editorial_portrait', 'mood': 'story'}]}
+            with self.assertRaises(ValueError) as e:
+                compile_plan(p, j, words, plan, 'cutout')
+            self.assertIn('cleaned cut-out', str(e.exception))
+
+    def test_audit_rejects_a_portrait_scene_that_lost_its_cutout(self):
+        with tempfile.TemporaryDirectory() as td:
+            p, j, words = project(td, meta={'color': True, 'clean': True})
             plan = {'version': 7, 'beats': [{'start': 0, 'end': len(WORDS), 'footage': 'cutout',
                                             'visualStyle': 'editorial_portrait', 'mood': 'story'}]}
             compile_plan(p, j, words, plan, 'cutout')
