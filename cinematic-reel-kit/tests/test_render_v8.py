@@ -25,6 +25,27 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(C[-1]['key'],D[-1]['key'])
         self.assertNotEqual(C[0]['key'],chunks(I,s,900,F,'base','draft',['runtime'])[0]['key'])
         self.assertNotEqual(C[0]['key'],chunks(I,s,900,F,'base','final',['new-runtime'])[0]['key'])
+    def test_chunk_seconds_setting(self):
+        import os
+        I=timeline();s=[{'prop':'a'},{'prop':'b'},{'prop':'c'}];F=Fraction(30000,1001)
+        previous=os.environ.pop('REELKIT_CHUNK_SECONDS',None)
+        try:
+            default=chunks(I,s,900,F,'base','final',['runtime'])
+            self.assertEqual(chunk_seconds(),6.0)
+            self.assertEqual(default,chunks(I,s,900,F,'base','final',['runtime'],6))
+            os.environ['REELKIT_CHUNK_SECONDS']='1'
+            self.assertEqual(chunk_seconds(),1.0)
+            fine=chunks(I,s,900,F,'base','final',['runtime'])
+            self.assertGreater(len(fine),len(default))
+            self.assertEqual(fine[0]['a'],0);self.assertEqual(fine[-1]['b'],900)
+            self.assertTrue(all(x['b']==y['a'] for x,y in zip(fine,fine[1:])))
+            self.assertEqual(chunk_seconds(3),3.0)  # explicit argument still wins
+            for bad in ('0','-1','abc',''):
+                os.environ['REELKIT_CHUNK_SECONDS']=bad
+                self.assertEqual(chunk_seconds(),6.0) if bad=='' else self.assertRaises(ValueError,chunk_seconds)
+        finally:
+            os.environ.pop('REELKIT_CHUNK_SECONDS',None)
+            if previous is not None:os.environ['REELKIT_CHUNK_SECONDS']=previous
     def test_cpu_budget(self):
         self.assertEqual(worker_count('auto',{'cpu':1,'memory_bytes':512*1024**2}),1)
         self.assertEqual(worker_count('auto',{'cpu':16,'memory_bytes':16*1024**3}),2)

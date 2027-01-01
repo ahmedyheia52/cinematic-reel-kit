@@ -85,6 +85,12 @@ python3 scripts/render.py PROJECT cover PROJECT/cover.jpg
 python3 scripts/pipeline_guard.py PROJECT report
 ```
 
+`REELKIT_CHUNK_SECONDS` sets the checkpoint length of a final render in output seconds; the default is `6` and leaving it unset keeps the existing behaviour. It changes only how the same render is split into resumable pieces — frames, quality, transitions, timing and the concatenated output are unchanged — so a host whose command window is shorter than one checkpoint can finish the same render in more, smaller batches:
+
+```bash
+REELKIT_CHUNK_SECONDS=1 python3 scripts/render.py PROJECT final PROJECT/reel.mp4 --workers auto
+```
+
 `make_reel.py` remains an unattended **offline heuristic** fallback, not a substitute for the host's semantic directing/visual review. Existing projects with genuinely timestamped `words.json` but no V9.1 provenance can be explicitly migrated (no timing invented): `python3 scripts/pipeline_guard.py PROJECT import-words --words existing-words.json`, then recompile Director. Old direct/manual renderer projects must be recompiled through Director; no silent legacy bypass is provided.
 
 ## Inherited corrected V9: adaptive card placement + Arabic typography

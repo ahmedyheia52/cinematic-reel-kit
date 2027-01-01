@@ -39,12 +39,25 @@ def inputs(p,j,kit):
                    'global':{k:v for k,v in j.items() if k!='scenes'}})
 def snapshot(p,j,kit,base=None):
     return digest([base or inputs(p,j,kit),j.get('scenes'),file_hash(Path(p)/'mix.wav')])
-def chunks(I,scenes,N,F,base,profile,encoder,seconds=6):
+def chunk_seconds(seconds=None):
+    """Checkpoint length in output seconds: explicit argument, else REELKIT_CHUNK_SECONDS, else 6."""
+    if seconds is not None:return float(seconds)
+    raw=os.environ.get('REELKIT_CHUNK_SECONDS')
+    if raw is None or str(raw).strip()=='' :return 6.0
+    try:value=float(raw)
+    except ValueError:raise ValueError('REELKIT_CHUNK_SECONDS must be a number of seconds')
+    if not math.isfinite(value) or value<=0:raise ValueError('REELKIT_CHUNK_SECONDS must be a positive number of seconds')
+    return value
+
+def chunks(I,scenes,N,F,base,profile,encoder,seconds=None):
     """Use exact scene boundaries. Include all intersecting transition neighbors.
 
     Timing changes invalidate the whole timeline; equal-timing scene edits only
-    affect their own chunks and adjacent transition dependencies.
+    affect their own chunks and adjacent transition dependencies. Checkpoint
+    length comes from chunk_seconds(), so a host with a short command window can
+    render the same output in smaller resumable pieces.
     """
+    seconds=chunk_seconds(seconds)
     fs=float(F); starts=[max(0,min(N,math.ceil(float(s['exactStart'])*fs-1e-8))) for s in I]
     ends=starts[1:]+[N]
     timeline=[(s['exactStart'],s['exactEnd']) for s in I]
