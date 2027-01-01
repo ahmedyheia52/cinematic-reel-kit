@@ -120,5 +120,7 @@ test('engine contract: the style is selectable, masked and captioned in two tier
   assert.ok(src.includes("tier==='kicker'")&&src.includes("tier==='sentence'"),'two caption tiers');
   assert.ok(src.includes('neckY'),'the head-only mask is wired into the renderer');
   assert.ok(src.includes('grayscale'),'monochrome stays an explicit opt-in, not the default');
+  const body=src.slice(src.indexOf('function cutoutPortrait('));
+  assert.ok(body.indexOf('drawTicks(')<body.indexOf('clipPortrait('),'ticks are drawn behind the speaker, never over his body');
   assert.ok(!/editorial_portrait[^\n]*#C8102E/.test(src),'no fixed accent colour for the new style');
 });

@@ -210,6 +210,9 @@ function portraitOf(sc,n,b){
 function cutoutPortrait(g,b,n,sc,p){
  const geo=portraitOf(sc,n,b);
  drawDisc(g,geo,p);
+ // Ticks belong to the disc, behind the speaker: drawn before the portrait so
+ // they are only visible against the page and the disc, never over his body.
+ drawTicks(g,geo,p,{count:sc.portraitTicks||72,major:sc.portraitMajor||6});
  // The head is contained by the disc; below the neck the real body is drawn
  // free so the shoulders and chest come out of the circle, as in the source look.
  const mono=!!(sc.portraitMono??J.portraitMono);
@@ -219,7 +222,6 @@ function cutoutPortrait(g,b,n,sc,p){
   g.drawImage(b,geo.ox,geo.oy,W*geo.s,H*geo.s);
   if(mono)g.filter='none';
  },{neckY:geo.neckY});
- drawTicks(g,geo,p,{count:sc.portraitTicks||72,major:sc.portraitMajor||6});
 }
 function cutout(g,b,n,u,m,sc,p=P){
  if(sc.visualStyle===PORTRAIT_STYLE){cutoutPortrait(g,b,n,sc,p);return}const h=HD[Math.max(0,Math.min(HD.length-1,Math.round(n)))],s=sc.scale||A.cutScale||1.18,top=sc.headTop||880;let ox=Math.min(0,Math.max(W-W*s,540-h[0]*s)),oy=Math.min(top-HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n??src(sc._t))))][1]*s,0+top);if(1920*s+oy<1920)oy=1920-1920*s;if(m!='dark'){g.fillStyle=m=='color'?p.cream:back2(m,p);g.beginPath();g.arc(ox+h[0]*s,oy+h[1]*s+400,Math.max(0,400*back((u+.12)/.5)),0,7);g.fill();g.drawImage(b,ox,oy,W*s,H*s)}else{const q=cutout.c||(cutout.c=layer(W,H)),z=q.getContext('2d');z.globalCompositeOperation='copy';z.drawImage(b,ox,oy,W*s,H*s);z.globalCompositeOperation='destination-in';const r=z.createLinearGradient(0,1500,0,1860);r.addColorStop(0,'#000');r.addColorStop(1,'rgba(0,0,0,0)');z.fillStyle=r;z.fillRect(0,0,W,H);g.drawImage(q,0,0,W,H)}}
