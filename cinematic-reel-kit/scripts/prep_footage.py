@@ -86,6 +86,10 @@ while True:
             b=cv2.erode(b,np.ones((7,7),np.uint8))   # drop the background fringe the model keeps
             soft=cv2.GaussianBlur(b.astype(np.float32)*255,(0,0),2.0)
             clean=np.clip((soft-46)*255/150,0,255).astype(np.uint8)
+            # The source frame's own border is not a body outline: where the
+            # person runs off the edge of the video, fade the mask out instead
+            # of publishing a dead-straight line.
+            clean=(clean*cutout_edge_ramp(fh,fw)).astype(np.uint8)
             # A mask that lost the person is never published as a clean mask.
             al=clean if (clean>128).mean()>=.02 else np.clip((al.astype(np.float32)-18)*255/222,0,255).astype(np.uint8)
         else:

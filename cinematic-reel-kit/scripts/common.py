@@ -109,3 +109,17 @@ def sheet(files,dst,cols,w):
                 with rgb:
                     with rgb.resize((w,h)) as thumb:S.paste(thumb,(i%cols*(w+6)+3,i//cols*(h+6)+3))
         S.save(dst,quality=88)
+
+def cutout_edge_ramp(h, w, fraction=.05, minimum=24):
+    """Alpha ramp for a cut-out frame: the source video's own border is not a
+    body outline, so where the person runs off the edge the mask fades out
+    instead of ending in a dead-straight line. Returns float32 h*w in 0..1."""
+    import numpy as _np
+    fb = max(int(minimum), int(w * fraction))
+    ramp = _np.ones((h, w), _np.float32)
+    line = _np.linspace(0, 1, fb, dtype=_np.float32)
+    ramp[:, :fb] = _np.minimum(ramp[:, :fb], line[None, :])
+    ramp[:, -fb:] = _np.minimum(ramp[:, -fb:], line[::-1][None, :])
+    ramp[:fb, :] = _np.minimum(ramp[:fb, :], line[:, None])
+    ramp[-fb:, :] = _np.minimum(ramp[-fb:, :], line[::-1][:, None])
+    return ramp

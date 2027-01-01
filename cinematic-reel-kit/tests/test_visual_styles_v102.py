@@ -105,6 +105,17 @@ class EditorialPortraitV102Tests(unittest.TestCase):
             report = json.loads((p / 'director-audit.json').read_text())
             self.assertTrue(any('needs the prepared cutout' in i for i in report['issues']))
 
+    def test_cutout_edges_fade_instead_of_ending_in_a_straight_line(self):
+        from common import cutout_edge_ramp
+        ramp = cutout_edge_ramp(400, 200)
+        self.assertEqual(ramp.shape, (400, 200))
+        self.assertEqual(float(ramp[200, 100]), 1.0, 'the middle stays fully opaque')
+        self.assertEqual(float(ramp[200, 0]), 0.0, 'the source border itself is transparent')
+        self.assertEqual(float(ramp[0, 100]), 0.0)
+        self.assertEqual(float(ramp[-1, 100]), 0.0)
+        self.assertLess(float(ramp[200, 8]), .5)
+        self.assertGreater(float(ramp[200, 30]), .9)
+
     def test_existing_styles_keep_their_own_page_and_behaviour(self):
         with tempfile.TemporaryDirectory() as td:
             p, j, words = project(td, masks=False)
