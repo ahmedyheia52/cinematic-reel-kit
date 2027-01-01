@@ -169,7 +169,7 @@ function drawDisplayCaption(g,sc,t,alpha){
  if(sc.footage==='full'){
   const ht=HD?HD[Math.max(0,Math.min(HD.length-1,Math.round(sc._n||0)))][1]:null;
   const chin=ht!=null?ht+0.34*H:null;
-  baseY=chin!=null?Math.min(H-300,Math.round(chin+fs*1.05)):Math.round(H*0.62);
+  baseY=chin!=null?Math.min(H-240,Math.max(Math.round(H*0.66),Math.round(chin+fs*1.32))):Math.round(H*0.70);
  }
  let leadY=baseY-Math.round(fs*.72);
  for(const ld of lead){
@@ -249,9 +249,9 @@ function full(g,b,u,sc,p=P){const o=sc.full||J.full||{},m=speakerMotion(sc.speak
  // Anchored at the bottom edge and shallow: it rises only as far as the caption
  // band needs, and never past the measured head.
  const capTop=(sc._l&&sc._l.t1)||FT;
- let D0=Math.min(capTop-40,H-320);D0=Math.max(D0,H*0.62);
+ let D0=Math.min(capTop-40,H-300);D0=Math.max(D0,H*0.66);
  if(faceBottom!=null)D0=Math.max(D0,faceBottom+24);
- let r=g.createLinearGradient(0,D0,0,H);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.45,`rgba(${d},.55)`);r.addColorStop(.75,`rgba(${d},.88)`);r.addColorStop(1,`rgba(${d},.96)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
+ let r=g.createLinearGradient(0,D0,0,H);r.addColorStop(0,`rgba(${d},0)`);r.addColorStop(.35,`rgba(${d},.62)`);r.addColorStop(.7,`rgba(${d},.9)`);r.addColorStop(1,`rgba(${d},.97)`);g.fillStyle=r;g.fillRect(0,D0,W,H-D0);r=g.createLinearGradient(0,0,0,300);r.addColorStop(0,`rgba(${d},.85)`);r.addColorStop(.6,`rgba(${d},.5)`);r.addColorStop(1,`rgba(${d},0)`);g.fillStyle=r;g.fillRect(0,0,W,300)}
 const back2=(m,p=P)=>con(p.accent,m=='dark'?p.dark:p.cream)>1.3?p.accent:m=='dark'?p.light:p.accentText;
 const CB=A.card||[0,60,1080,1150];
 function card(g,b,u,m,sc,p=P){

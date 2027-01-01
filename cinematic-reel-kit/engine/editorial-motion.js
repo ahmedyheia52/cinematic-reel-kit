@@ -25,28 +25,28 @@ function editorial(g,s,t,u,pal){const kind=s.visualStyle||'cinematic_3d';const A
  if(kind==='infographic_motion'){
    const variant=s.infographic||'ruler';
    if(variant==='multiply'){
-     // Three measures of the same deed: the bar triples inside the sacred months.
-     const base=1560,left=110,right=970,w=(right-left)/3;
-     line(g,left,base,right,base,INK_,2,.8);
-     // Measured grid behind the bars: the page carries the comparison, not one row of shapes.
-     for(let gy=base-660;gy<base;gy+=110){line(g,left,gy,right,gy,INK_,1,.10)}
-     for(let gx=left;gx<=right;gx+=(right-left)/12){line(g,gx,base-660,gx,base,INK_,1,.06)}
-     [1,2,3].forEach((k,i)=>{
-       const grow=ease(clamp((p-i*.18)/.42)),h=k*215*grow,x=left+w*i+w*.10,bw=w*.80;
-       g.save();g.globalAlpha=.9;
-       g.fillStyle=i===2?AC:INK_;
-       g.fillRect(x,base-h,bw,h);
-       g.globalAlpha=.5;g.fillStyle=i===2?CREAM_:AC;
-       g.fillRect(x,base-h,bw*.18,h);
-       g.globalAlpha=.55;g.fillStyle=i===2?AC:CREAM_;
-       for(let d=0;d<k*3;d++){const yy=base-h+18+((h-28)/(k*3))*d;circle(g,x+bw/2,yy,5,i===2?AC:INK_,1,.8,true)}
-       g.restore();
-     });
-     for(let i=0;i<4;i++)line(g,left,base+34+i*16,right,base+34+i*16,AC,1,.18);
-     // A step line joins the three measures so the rise reads as one statement.
-     const tops=[1,2,3].map((k,i)=>[left+w*i+w*.5,base-k*215*ease(clamp((p-i*.18)/.42))]);
-     for(let i=1;i<tops.length;i++)line(g,tops[i-1][0],tops[i-1][1],tops[i][0],tops[i][1],AC,3,.85);
-     for(const [x,y] of tops)circle(g,x,y,9,AC,2,1,true);
+     // A balance: the same deed weighed in an ordinary month and in a sacred one.
+     const cx=540,pivotY=760,arm=330,tilt=0.20*ease(clamp(p/.7));
+     const leftEnd=[cx-arm,pivotY-Math.sin(tilt)*0+ -0], rightEnd=[cx+arm,pivotY];
+     const lY=pivotY-arm*Math.sin(tilt), rY=pivotY+arm*Math.sin(tilt);
+     // pillar and base
+     g.save();g.fillStyle=INK_;g.fillRect(cx-9,pivotY,18,520);g.fillRect(cx-150,pivotY+520,300,14);g.restore();
+     line(g,cx-arm,lY,cx+arm,rY,INK_,6,.95);
+     circle(g,cx,pivotY,16,AC,2,1,true);
+     const pan=(x,y,label,heavy)=>{
+       line(g,x,y,x,y+120,INK_,2,.7);
+       g.save();g.beginPath();g.arc(x,y+120,86,0,Math.PI);g.strokeStyle=heavy?AC:INK_;g.lineWidth=heavy?7:4;g.globalAlpha=.95;g.stroke();g.restore();
+       const dotN=heavy?9:3;
+       for(let i=0;i<dotN;i++)circle(g,x-52+i*13,y+96,6,heavy?AC:INK_,1,.85,true);
+       g.save();g.direction='rtl';g.textAlign='center';g.font='700 34px Naskh, Cairo';g.fillStyle=heavy?AC:INK_;g.globalAlpha=.95;
+       g.fillText(label,x,y+258);g.restore();
+     };
+     pan(leftEnd[0],lY,'الذنب',false);
+     pan(rightEnd[0],rY,'الأشهر الحرم',true);
+     // the multiplier arrives with the line
+     const m=ease(clamp((p-.55)/.35));
+     if(m>0){g.save();g.globalAlpha=m;g.direction='rtl';g.textAlign='center';g.font='700 '+Math.round(96*m+24)+'px Ruqaa, Cairo';g.fillStyle=AC;g.fillText('×٣',cx+250,pivotY-190);g.restore()}
+     for(let i=0;i<4;i++)line(g,150,1640+i*18,930,1640+i*18,AC,1,.14);
    }else if(variant==='months'){
      // Twelve months, four of them set apart as sacred.
      const cols=4,rows=3,tw=190,th=132,gx=30,gy=36,x0=(1080-(cols*tw+(cols-1)*gx))/2,y0=720;
