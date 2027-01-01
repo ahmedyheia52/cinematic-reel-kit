@@ -144,3 +144,21 @@ class EngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InventoryTests(unittest.TestCase):
+    def test_inventory_names_every_capability(self):
+        rows = cr.inventory(clean_project())
+        self.assertEqual(len(rows), len(cr.CAPABILITIES))
+        self.assertTrue(all("used" in r for r in rows))
+
+    def test_inventory_reports_an_unused_capability(self):
+        unused = [r["capability"] for r in cr.unused_capabilities(clean_project())]
+        self.assertIn("broll", unused)
+        self.assertIn("library.timeline", unused)
+
+    def test_inventory_marks_a_used_capability(self):
+        p = clean_project()
+        p["scenes"][1]["broll"] = "street"
+        used = [r["capability"] for r in cr.inventory(p) if r["used"]]
+        self.assertIn("broll", used)

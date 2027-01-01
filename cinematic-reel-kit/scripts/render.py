@@ -276,6 +276,9 @@ def main():
                     print(f"CAPTION RULE {v['rule']} — scene {v['scene'] or '-'}: {v['detail']}")
                 if violations:
                     die(f"{len(violations)} caption-rule violation(s); see docs/CAPTION-RULES.md")
+                unused=CR.unused_capabilities(j)
+                for r in unused:
+                    print(f"UNUSED CAPABILITY {r['capability']} — {r['what']} (decide: use it or say why not)")
                 phases=[.24,.55,.81] if "--motion" in argv else [.76]
                 T=[s["start"]+(s["end"]-s["start"])*ph for s in I for ph in phases]
             elif c=="transitions":

@@ -217,6 +217,7 @@ def main(argv=None):
     ap.add_argument("project", nargs="?", help="project directory")
     ap.add_argument("--tiers", help="JSON list of rendered scene tiers ({i, tier})")
     ap.add_argument("--engine", action="store_true", help="check the engine-side rules only")
+    ap.add_argument("--inventory", action="store_true", help="list every capability, used or not")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -227,6 +228,17 @@ def main(argv=None):
         project = json.loads((Path(args.project) / "project.json").read_text(encoding="utf-8"))
         tiers = json.loads(Path(args.tiers).read_text(encoding="utf-8")) if args.tiers else None
         bad += check(args.project and project, tiers)
+
+    if args.inventory:
+        project = json.loads((Path(args.project) / "project.json").read_text(encoding="utf-8"))
+        rows = inventory(project)
+        if args.json:
+            print(json.dumps({"capabilities": rows}, ensure_ascii=False, indent=2))
+        else:
+            for r in rows:
+                print(f"{'USED  ' if r['used'] else 'UNUSED'} {r['capability']:<28} {r['what']}")
+            print(f"\n{len(rows)} capabilities, {sum(1 for r in rows if not r['used'])} unused.")
+        return 0
 
     if args.json:
         print(json.dumps({"violations": bad, "count": len(bad)}, ensure_ascii=False, indent=2))
@@ -239,6 +251,81 @@ def main(argv=None):
         else:
             print("caption rules: all checks pass")
     return 1 if bad else 0
+
+
+
+
+# --- capability inventory -------------------------------------------------
+# The kit ships more than any one clip uses. This inventory names every
+# capability and whether the project under review actually uses it, so an
+# unused capability is a decision, never an accident.
+
+CAPABILITIES = [
+    ("caption.two_tier", "display tier + normal tier", lambda p: any(
+        str(l.get("role", "")).startswith(EMPH_PREFIX) for s in p.get("scenes", []) for l in s.get("lines", []))),
+    ("caption.pulses", "pulses on the spoken clock", lambda p: any(
+        l.get("out") is not None for s in p.get("scenes", []) for l in s.get("lines", []))),
+    ("caption.card", "framed speaker card", lambda p: any(
+        s.get("cardPlacement") or s.get("cardScale") for s in p.get("scenes", []))),
+    ("camera.speakerShot", "speaker camera move", lambda p: any(
+        s.get("speakerShot") for s in p.get("scenes", []))),
+    ("camera.camera", "per-scene camera path", lambda p: any(
+        s.get("camera") for s in p.get("scenes", []))),
+    ("motion.punch", "key-word punch-in", lambda p: any(
+        s.get("punch") is not None for s in p.get("scenes", []))),
+    ("motion.textMotion", "text motion per scene", lambda p: any(
+        s.get("textMotion") for s in p.get("scenes", []))),
+    ("transitions", "scene transitions", lambda p: any(
+        s.get("transition") for s in p.get("scenes", []))),
+    ("style.illustration", "drawn illustration scenes", lambda p: any(
+        s.get("visualStyle") == "illustration" for s in p.get("scenes", []))),
+    ("style.infographic_motion", "flat composition scenes", lambda p: any(
+        s.get("visualStyle") == "infographic_motion" for s in p.get("scenes", []))),
+    ("style.editorial_motion", "editorial motion scenes", lambda p: any(
+        s.get("visualStyle") == "editorial_motion" for s in p.get("scenes", []))),
+    ("style.editorial_portrait", "cutout portrait scenes", lambda p: any(
+        s.get("visualStyle") == "editorial_portrait" for s in p.get("scenes", []))),
+    ("style.hybrid", "hybrid scenes", lambda p: any(
+        s.get("visualStyle") == "hybrid" for s in p.get("scenes", []))),
+    ("style.speaker_focus", "speaker focus scenes", lambda p: any(
+        s.get("visualStyle") == "speaker_focus" for s in p.get("scenes", []))),
+    ("library.ruler", "ruler composition", lambda p: any(
+        s.get("infographic") == "ruler" for s in p.get("scenes", []))),
+    ("library.multiply", "multiply composition", lambda p: any(
+        s.get("infographic") == "multiply" for s in p.get("scenes", []))),
+    ("library.months", "months composition", lambda p: any(
+        s.get("infographic") == "months" for s in p.get("scenes", []))),
+    ("library.referent", "referent composition", lambda p: any(
+        s.get("infographic") == "referent" for s in p.get("scenes", []))),
+    ("library.timeline", "timeline composition", lambda p: any(
+        s.get("infographic") == "timeline" for s in p.get("scenes", []))),
+    ("library.repeat", "repeat composition", lambda p: any(
+        s.get("infographic") == "repeat" for s in p.get("scenes", []))),
+    ("library.count", "count composition", lambda p: any(
+        s.get("infographic") == "count" for s in p.get("scenes", []))),
+    ("cover", "cover frame", lambda p: bool(p.get("cover"))),
+    ("broll", "b-roll cutaways", lambda p: any(
+        s.get("broll") for s in p.get("scenes", []))),
+    ("brand.logo", "brand mark", lambda p: bool(p.get("logoCorner"))),
+    ("palette.per_video", "palette sampled from the clip", lambda p: bool(
+        (p.get("palette") or {}).get("accent"))),
+]
+
+
+def inventory(project):
+    """Every capability, used or not, with the evidence for the answer."""
+    rows = []
+    for name, label, probe in CAPABILITIES:
+        try:
+            used = bool(probe(project))
+        except Exception:
+            used = False
+        rows.append({"capability": name, "what": label, "used": used})
+    return rows
+
+
+def unused_capabilities(project):
+    return [r for r in inventory(project) if not r["used"]]
 
 
 if __name__ == "__main__":
