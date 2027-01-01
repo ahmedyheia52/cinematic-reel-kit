@@ -101,11 +101,15 @@ export function portraitPlacement(geo,headX,headY,s,W=geo.W){
   return {ox,oy:geo.headTop-headY*s,cx:geo.cx};
 }
 
-// The disc follows the face so the portrait stays balanced. When the speaker is
-// framed hard to one side it may bleed a little past the frame edge, which is
-// what keeps the face off the disc's rim; it never leaves the frame entirely.
-export function portraitCentre(geo,faceX,W=geo.W,bleed=.055){
-  return Math.min(Math.max(faceX,geo.r+36),W-geo.r+Math.round(W*bleed));
+// How far the longest tick reaches past the disc's own edge.
+export const TICK_REACH=6+38;
+
+// The disc sits where the face wants it, but it is always whole: the disc and
+// every tick on it stay inside the canvas. A speaker framed hard to one side
+// therefore leans inside the disc instead of pushing it off the frame.
+export function portraitCentre(geo,faceX,W=geo.W,margin=.018){
+  const pad=geo.r+TICK_REACH+Math.round(W*margin);
+  return Math.min(Math.max(faceX,pad),W-pad);
 }
 
 // The head is what the disc contains. `neckY` is where the head ends: above it

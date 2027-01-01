@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {STYLE,HEAD_TOP,portraitGeometry,portraitTicks,portraitScale,portraitPlacement,portraitCentre,headExtent,headBand,neckLine,drawDisc,drawTicks,clipPortrait} from '../engine/editorial-portrait.js';
+import {STYLE,HEAD_TOP,portraitGeometry,portraitTicks,portraitScale,portraitPlacement,portraitCentre,TICK_REACH,headExtent,headBand,neckLine,drawDisc,drawTicks,clipPortrait} from '../engine/editorial-portrait.js';
 import {editorial} from '../engine/editorial-motion.js';
 
 const W=1080,H=1920;
@@ -123,14 +123,16 @@ test('the source frame border never falls inside the canvas',()=>{
   }
 });
 
-test('the disc follows the face and only bleeds a little at the frame edge',()=>{
+test('the disc and all its ticks stay inside the canvas',()=>{
   const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
-  const cx=portraitCentre(geo,762,W);
-  assert.ok(Math.abs(cx-762)<geo.r*0.2,'the face is close to the disc centre, not on its rim');
-  assert.ok(cx+geo.r>W,'the disc may bleed past the edge');
-  assert.ok(cx+geo.r<W+W*0.08,'but only a little');
-  const left=portraitCentre(geo,200,W);
-  assert.ok(left>=geo.r+36,'a face on the left keeps the whole disc in frame');
+  for(const faceX of [120,400,540,762,1000]){
+    const cx=portraitCentre(geo,faceX,W);
+    assert.ok(cx-geo.r-TICK_REACH>=0,`disc left inside the frame at faceX ${faceX}`);
+    assert.ok(cx+geo.r+TICK_REACH<=W,`disc and ticks right inside the frame at faceX ${faceX}`);
+  }
+  const lean=portraitCentre(geo,762,W);
+  assert.ok(lean<762,'a right-framed face leans right of the disc centre');
+  assert.ok(762<lean+geo.r,'the face still sits inside the disc');
 });
 
 test('the portrait style draws no empty ornament layer of its own',()=>{

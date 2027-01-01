@@ -203,7 +203,7 @@ function portraitOf(sc,n,b){
  const headTop=Number.isFinite(sc.headTop)?sc.headTop:PORTRAIT_HEAD_TOP;
  const geo=portraitGeometry({headTop,cx:h[0],W,H});
  const headW=portraitHeadWidth(b,h[1])||W*.19;
- const s=portraitScale(headW,geo.r,sc.portraitFill||.50);
+ const s=portraitScale(headW,geo.r,sc.portraitFill||.46);
  const at=portraitPlacement(geo,h[0],h[1],s,W);
  const cx=portraitCentre(geo,at.ox+h[0]*s,W);
  const fixed={...geo,cx};
