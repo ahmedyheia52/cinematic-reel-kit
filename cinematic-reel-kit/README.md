@@ -1,4 +1,25 @@
 # Cinematic Reel Kit — V11
+
+## Caption rules are binding for every project
+
+The caption contract lives in [docs/CAPTION-RULES.md](docs/CAPTION-RULES.md): two tiers
+with the display tier in Aref Ruqaa, a readable normal tier of one or two lines,
+pulses on the spoken clock, emphasis only when the voice and the meaning earn it,
+contrast measured against the picture, the block inside its band, the mark top right,
+a palette per video, and no 3D.
+
+These rules are not advice for one clip. They apply to any project this kit builds,
+and the checks are the judge:
+
+```
+python3 scripts/caption_rules.py PROJECT                 # static rules
+python3 scripts/caption_rules.py PROJECT --tiers t.json  # + rendered contrast
+python3 scripts/caption_rules.py --engine                # engine-side rules
+python3 -m unittest tests.test_caption_rules             # the checks are tested too
+```
+
+`render.py check` runs them and stops the build, naming the rule, when one is broken.
+Every check has a test that breaks its rule and asserts the check catches it.
 **V11: the flat kit.** Same pipeline, same Director entry, same render entry; no 3D anywhere, and captions drawn exactly as the upstream source draws them.
 
 ## V11.1: the brand step and the emphasis roles cannot be skipped silently

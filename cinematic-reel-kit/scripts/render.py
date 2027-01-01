@@ -268,6 +268,14 @@ def main():
         try:
             if c=="check":
                 show_info(I)
+                # docs/CAPTION-RULES.md is binding: the build stops here when a
+                # caption rule is broken, with the rule named.
+                import caption_rules as CR
+                violations=CR.check_engine()+CR.check(j,I)
+                for v in violations:
+                    print(f"CAPTION RULE {v['rule']} — scene {v['scene'] or '-'}: {v['detail']}")
+                if violations:
+                    die(f"{len(violations)} caption-rule violation(s); see docs/CAPTION-RULES.md")
                 phases=[.24,.55,.81] if "--motion" in argv else [.76]
                 T=[s["start"]+(s["end"]-s["start"])*ph for s in I for ph in phases]
             elif c=="transitions":
