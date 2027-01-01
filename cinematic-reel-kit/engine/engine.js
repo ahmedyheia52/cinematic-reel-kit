@@ -142,12 +142,12 @@ function kashidaFit(g,text,font,target){
 const emphOf=L=>(L||[]).find(l=>String(l.role||'').startsWith('emph'));
 function drawTwoTier(g,sc,t){
  const L=sc._l&&sc._l.L;const disp=emphOf(L);if(!disp)return;
- const zone=sc._l.zone||{x:84,y:TOP0,w:912,h:520};
- const lead=L.filter(l=>l!==disp);
+ const zone=(sc.captionZone&&sc.captionZone.h?sc.captionZone:sc._l.zone)||{x:84,y:TOP0,w:912,h:BOT0-TOP0};
+ const lead=L.filter(l=>l!==disp&&l.role!=='emph');
  const t0=Math.min(...disp.ws.map(w=>w.at)),age=Math.max(0,t-t0);
  const settle=Math.min(1,age/.40),ease=1-(1-settle)**3,blur=(1-ease)*8;
  const alpha=disp.off!=null?Math.max(0,1-Math.max(0,t-disp.off)/.30):1;
- if(alpha<=0)return;
+ const showDisp=alpha>0;
  const txt=disp.ws.map(w=>w.t).join(' ');
  const maxW=Math.min(zone.w,900);
  // grow the display line until the stretched phrase fills the band, then stop
@@ -156,23 +156,40 @@ function drawTwoTier(g,sc,t){
  while(guard++<8){const f=`700 ${fs}px Ruqaa, Cairo`;stretched=kashidaFit(g,txt,f,maxW*.9);
   g.save();g.font=f;const w=g.measureText(stretched).width;g.restore();
   if(w>=maxW*.86||fs>=fsMax)break;fs=Math.round(Math.min(fsMax,fs*1.12))}
- const font=`700 ${fs}px Ruqaa, Cairo`;
- const leadSizes=lead.map(l=>Math.round(Math.max(36,Math.min(54,l.s*.66))));
- const gap=Math.round(Math.max(26,fs*.22));
- let up=fs*.80;
- try{g.save();g.font=font;const m=g.measureText(stretched);if(isFinite(m.actualBoundingBoxAscent)&&m.actualBoundingBoxAscent>0)up=m.actualBoundingBoxAscent;g.restore()}catch(_){}
- const stackH=Math.round(up+gap+leadSizes.reduce((a,x)=>a+Math.round(x*1.35),0));
- // keep the whole block inside the band: shrink if it does not fit
- let shrink=1;
- if(stackH>zone.h*.96)shrink=Math.max(.62,(zone.h*.96)/stackH);
- const baseY=Math.round(zone.y+zone.h-6);
- // The lead tier reads top-down: the first line sits highest, the last one just
- // above the display ink.
- let leadY=baseY-Math.round(up*shrink)-gap;
+ // Size the block from the display ink itself: measure the final font, then fit the
+ // whole block (display ink + gap + lead stack) between the zone top and the card.
+ const gap0=Math.round(Math.max(26,fs*.22));
+ const leadSizes0=lead.map(l=>Math.round(Math.max(36,Math.min(54,l.s*.66))));
+ const cardTop=sc._card?sc._card.rect.y-16:Infinity;
+ // Graphic scenes draw their composition inside the caption zone, so the block goes
+ // above it; card scenes stop above the card; everything else fills its band.
+ const graphic=/infographic|illustration/.test(sc.visualStyle||'');
+ const limit=graphic?Math.round(H*0.36):zone.y+zone.h-4;
+ const bottom=Math.min(limit,cardTop);
+ const top0=graphic?TOP0:zone.y;
+ const avail=Math.max(120,bottom-top0);
+ let k=1,fs2=fs,asc=fs*.8,desc=fs*.25,leadSizes=[];
+ for(let it=0;it<4;it++){
+  fs2=Math.round(fs*k);leadSizes=leadSizes0.map(v=>Math.round(v*k));
+  asc=fs2*.8;desc=fs2*.25;
+  try{g.save();g.font=`700 ${fs2}px Ruqaa, Cairo`;const m=g.measureText(stretched);
+   if(isFinite(m.actualBoundingBoxAscent)&&m.actualBoundingBoxAscent>0)asc=m.actualBoundingBoxAscent;
+   if(isFinite(m.actualBoundingBoxDescent))desc=Math.abs(m.actualBoundingBoxDescent);
+   g.restore()}catch(_){}
+  const leadStack=leadSizes.reduce((a,x)=>a+Math.round(x*1.35),0);
+  const totalH=asc*1.45+Math.round(gap0*k)+leadStack;
+  if(totalH<=avail)break;
+  k=Math.max(.42,k*Math.min(.94,avail/totalH));
+ }
+ const gapK=Math.round(gap0*k);
+ const baseY=Math.round(bottom-desc);
+ const displayTop=Math.round(baseY-asc*1.45);
+ let leadY=displayTop-gapK;
  for(let i=lead.length-1;i>=0;i--){
-  const ld=lead[i],lfs=Math.round(leadSizes[i]*shrink);
+  const ld=lead[i],lfs=leadSizes[i];
   const ltxt=ld.ws.map(w=>w.t).join(' ');
-  const p=Math.min(1,Math.max(0,age/.22))*alpha;
+  const lage=Math.max(0,t-(ld.ws[0]&&ld.ws[0].at!=null?ld.ws[0].at:t0));
+  const p=Math.min(1,lage/.22);
   if(p<=0)continue;
   g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';
   g.font=`600 ${lfs}px Cairo, Naskh`;
@@ -181,16 +198,19 @@ function drawTwoTier(g,sc,t){
   g.fillText(ltxt,540,leadY);g.restore();
   leadY-=Math.round(lfs*1.35);
  }
+ if(showDisp){
  g.save();g.textAlign='center';g.textBaseline='alphabetic';g.direction='rtl';
- g.font=`700 ${Math.round(fs*shrink)}px Ruqaa, Cairo`;
+ g.font=`700 ${fs2}px Ruqaa, Cairo`;
  if(blur>.4)g.filter=`blur(${blur}px)`;
  g.globalAlpha=alpha*ease;
- const grad=g.createLinearGradient(0,baseY-fs*shrink,0,baseY+fs*shrink*.14);
+ const grad=g.createLinearGradient(0,displayTop,0,baseY+desc);
  const ramp=accentRamp(P,sc.bg==='cream');for(const [c,o] of ramp)grad.addColorStop(o,c);
  g.shadowColor=sc.bg==='cream'?'rgba(90,54,10,.35)':'rgba(246,196,116,.55)';
  g.shadowBlur=sc.bg==='cream'?16:32;
  g.translate(540,baseY);g.scale(1.05-0.05*ease,1.05-0.05*ease);
  g.fillStyle=grad;g.fillText(stretched,0,0);g.restore();
+ }
+ sc._tier={top:Math.round(displayTop-asc*0),displayTop:Math.round(displayTop),baseY,asc:Math.round(asc),blockTop:Math.round(leadY),zone:{y:zone.y,h:zone.h},k:+k.toFixed(2)};
 }
 /* ---- backgrounds ---- */
 const noise=[0,1,2,3].map(index=>{const n=mk(540,960),q=n.getContext('2d'),d=q.createImageData(540,960);let seed=7919+index*1777;for(let i=0;i<d.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=seed>>>24;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0);return n}),BG=new RenderLRU(MEMORY.backgrounds,releaseCanvas);
@@ -323,7 +343,7 @@ function scene(g,i,t,visualOnly=false,footageTime=t){
 }
 function overlay(g,s,t){if(s.outro)return;g.save();
  const right=J.logoCorner=='right',ly=SAFE?84:62;if(LG&&J.cornerLogo!==false){const l=s.bg=='cream'?LG.l:s.bg=='color'?LG.c:LG.d,h0=J.logoH||124,k=Math.min(h0/l.height,300/l.width),w=k*l.width,h=k*l.height;g.imageSmoothingQuality='high';g.drawImage(l,right?W-58-w:58,ly+(h0-h)/2,w,h)}
- if(J.source){g.direction='ltr';g.font='600 26px Cairo';g.fillStyle=s.bg=='cream'||(s.bg=='color'&&P.colorText==P.ink)?'rgba(11,10,8,.7)':'rgba(255,255,255,.78)';if(SAFE){g.textAlign=right?'right':'left';if(s.bg=='dark'){g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8}g.fillText(J.source,right?W-62:62,LG?ly+(J.logoH||124)+40:ly+40);g.shadowBlur=0}else{g.textAlign='center';g.fillText(J.source,540,1880)}}if(emphOf(s._l&&s._l.L))drawTwoTier(g,s,t);else drawText(g,s._l.L,t);g.restore()}
+ if(J.source){g.direction='ltr';g.font='600 26px Cairo';g.fillStyle=s.bg=='cream'||(s.bg=='color'&&P.colorText==P.ink)?'rgba(11,10,8,.7)':'rgba(255,255,255,.78)';if(SAFE){g.textAlign=right?'right':'left';if(s.bg=='dark'){g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8}g.fillText(J.source,right?W-62:62,LG?ly+(J.logoH||124)+40:ly+40);g.shadowBlur=0}else{g.textAlign='center';g.fillText(J.source,540,1880)}}drawTwoTier(g,s,t);g.restore()}
 let a1,b1,ag,bgx,mx,mg;
 const PRE=.16,POST=.26;
 function transitionBuffers(legacy){
@@ -352,7 +372,7 @@ window.typographyPlan=async()=>{
  }
  return result;
 };
-window.INFO=SC.map((s,i)=>({i:i+1,grade:s.grade||'',start:+s._t.toFixed(2),end:+s._e.toFixed(2),exactStart:s._t,exactEnd:s._e,footage:s.footage||(s.outro?'endcard':''),prop:s.prop||'',transition:s._transition?.type||(i?s.tr:(s.transition?.type||s.transition||"hard_cut")),transitionDuration:s._transition?+(s._transition.pre+s._transition.post).toFixed(3):i?.42:0,transitionBefore:s._transition?.pre??(i?.16:0),transitionAfter:s._transition?.post??(i?.26:0),camera:s.camera||'',broll:s.broll||'',composite:s.composite||'',overlay:s.overlay||'',speakerShot:s.speakerShot||'',visualStyle:s.visualStyle||'footage',captionZone:s._l.zone||null,cardBounds:s._card?.bounds||null,captionSide:s._l.cardSide||null,captionBlocks:s._l.adaptive?s._l.groups.map(g=>g.box):null,cardTransitionCut:!!s._cardTransitionCut,warn:[
+window.INFO=SC.map((s,i)=>({i:i+1,grade:s.grade||'',start:+s._t.toFixed(2),end:+s._e.toFixed(2),exactStart:s._t,exactEnd:s._e,footage:s.footage||(s.outro?'endcard':''),prop:s.prop||'',transition:s._transition?.type||(i?s.tr:(s.transition?.type||s.transition||"hard_cut")),transitionDuration:s._transition?+(s._transition.pre+s._transition.post).toFixed(3):i?.42:0,transitionBefore:s._transition?.pre??(i?.16:0),transitionAfter:s._transition?.post??(i?.26:0),camera:s.camera||'',broll:s.broll||'',composite:s.composite||'',overlay:s.overlay||'',speakerShot:s.speakerShot||'',visualStyle:s.visualStyle||'footage',captionZone:s._l.zone||null,cardBounds:s._card?.bounds||null,captionSide:s._l.cardSide||null,captionBlocks:s._l.adaptive?s._l.groups.map(g=>g.box):null,tier:s._tier||null,cardTransitionCut:!!s._cardTransitionCut,warn:[
   ...s._l.warn,...(s._transition&&!s._transition.valid?['unknown transition']:[]),...(s._transition&&!Number.isFinite(s._transition.requested)?['invalid transition duration']:[]),...(s.camera&&!SHOTS.includes(s.camera)?['unknown camera']:[]),...((s.cameraMoves||[]).some(m=>!SHOTS.includes(m.to)||!Number.isFinite(m.at)||out(m.at)<s._t||out(m.at)>=s._e)?['unknown camera or invalid camera move']:[]),...(s.lighting&&!LIGHTS.includes(s.lighting)?['unknown lighting']:[]),...(s._l.L.some(l=>!MOTIONS.includes(l.motion))?['unknown text motion']:[]),...(s._e<=s._t?['scene times are not increasing']:[]),...(s._e-s._t<.9?['scene shorter than 0.9s']:[]),
   ...(s.prop&&s.footage&&!LAYOUTS.includes(s.composite)?['scene has both footage and prop without composite']:[]),
   ...(s.broll&&(!BA[s.broll]||!(/^[a-z][a-z0-9_-]{0,47}$/).test(s.broll))?['unknown B-roll asset']:[]),
