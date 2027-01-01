@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {STYLE,HEAD_TOP,portraitGeometry,portraitTicks,portraitScale,headExtent,headBand,neckLine,drawDisc,drawTicks,clipPortrait} from '../engine/editorial-portrait.js';
+import {STYLE,HEAD_TOP,portraitGeometry,portraitTicks,portraitScale,portraitPlacement,portraitCentre,headExtent,headBand,neckLine,drawDisc,drawTicks,clipPortrait} from '../engine/editorial-portrait.js';
 import {editorial} from '../engine/editorial-motion.js';
 
 const W=1080,H=1920;
@@ -103,6 +103,34 @@ test('only the head is held by the disc; the body below the neck comes out of it
   const g2=mock();clipPortrait(g2,geo,()=>{},{neckY:neck});
   const arc=g2.calls.findIndex(c=>c[0]==='arc'),box=g2.calls.findIndex(c=>c[0]==='rect'),clip=g2.calls.findIndex(c=>c[0]==='clip');
   assert.ok(arc<box&&box<clip,'circle and body region are one clip path');
+});
+
+test('the source frame border never falls inside the canvas',()=>{
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
+  // A speaker framed near the right edge of the source video.
+  const right=portraitPlacement(geo,780,815,1.06,W);
+  assert.ok(right.ox+W*1.06>=W-1e-6,'right border sits on or beyond the canvas edge');
+  assert.ok(right.ox<=0,'left border stays outside too');
+  // A speaker framed hard against the left edge cannot have both: the face must
+  // stay inside the disc, so there the prepared fade is the fallback.
+  const left=portraitPlacement(geo,180,815,1.06,W);
+  assert.ok(Math.abs((left.ox+180*1.06)-geo.cx)<=geo.r*0.55+1e-6,'the face still wins over the border');
+  // The face is never pushed out of the disc by that shift.
+  for(const hx of [80,300,540,780,1000]){
+    const p=portraitPlacement(geo,hx,815,1.6,W);
+    const faceX=p.ox+hx*1.6;
+    assert.ok(Math.abs(faceX-geo.cx)<=geo.r*0.55+1e-6,'face stays inside the disc');
+  }
+});
+
+test('the disc follows the face and only bleeds a little at the frame edge',()=>{
+  const geo=portraitGeometry({headTop:HEAD_TOP,W,H});
+  const cx=portraitCentre(geo,762,W);
+  assert.ok(Math.abs(cx-762)<geo.r*0.2,'the face is close to the disc centre, not on its rim');
+  assert.ok(cx+geo.r>W,'the disc may bleed past the edge');
+  assert.ok(cx+geo.r<W+W*0.08,'but only a little');
+  const left=portraitCentre(geo,200,W);
+  assert.ok(left>=geo.r+36,'a face on the left keeps the whole disc in frame');
 });
 
 test('the portrait style draws no empty ornament layer of its own',()=>{

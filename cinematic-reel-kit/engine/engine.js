@@ -12,7 +12,7 @@ import {hasCard,cardGeometry,drawFramedCard,cardTransitionNeedsCut} from './edit
 import {renderProfile,rasterSize,surface} from './render-profiles.js';
 import {RenderLRU,memoryProfile,releaseCanvas} from './render-memory.js';
 import {editorial as drawEditorialMotion} from './editorial-motion.js';
-import {STYLE as PORTRAIT_STYLE,HEAD_TOP as PORTRAIT_HEAD_TOP,portraitGeometry,portraitScale,headExtent,neckLine,drawDisc,drawTicks,clipPortrait} from './editorial-portrait.js';
+import {STYLE as PORTRAIT_STYLE,HEAD_TOP as PORTRAIT_HEAD_TOP,portraitGeometry,portraitScale,portraitPlacement,portraitCentre,headExtent,neckLine,drawDisc,drawTicks,clipPortrait} from './editorial-portrait.js';
 const W=1080,H=1920,J=await(await fetch('/project.json')).json(),A=J.auto||{};
 const P=Object.assign({accent:'#A8431F',light:'#FF9A57',color:'#A03E1C',dark:'#0B0807',cream:'#F3EDDF',ink:'#0B0A08'},J.palette||{});P.accentText=P.accentText||P.accent;Object.assign(PAL,P);
 const COLOR_V7=J.paletteMode==='auto_scene'||J.paletteMode==='brand'||J.editing?.version>=7||J.visualStyle==='cinematic_world';
@@ -204,7 +204,10 @@ function portraitOf(sc,n,b){
  const geo=portraitGeometry({headTop,cx:h[0],W,H});
  const headW=portraitHeadWidth(b,h[1])||W*.19;
  const s=portraitScale(headW,geo.r,sc.portraitFill||.50);
- sc._portrait={...geo,s,ox:geo.cx-h[0]*s,oy:geo.headTop-h[1]*s,neckY:neckLine(geo,headW*s)};
+ const at=portraitPlacement(geo,h[0],h[1],s,W);
+ const cx=portraitCentre(geo,at.ox+h[0]*s,W);
+ const fixed={...geo,cx};
+ sc._portrait={...fixed,s,ox:at.ox,oy:at.oy,neckY:neckLine(fixed,headW*s)};
  return sc._portrait;
 }
 function cutoutPortrait(g,b,n,sc,p){

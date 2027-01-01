@@ -89,6 +89,25 @@ export function drawTicks(g,geo,p,{count=72,major=6}={}){
   return ticks;
 }
 
+// Where to draw the prepared frame. The source video's own border must never
+// fall inside the canvas: the body runs off the screen edge like a normal
+// photograph, it never ends on a straight line in the middle of the frame.
+// The face is kept inside the disc; the small shift this needs is intended.
+export function portraitPlacement(geo,headX,headY,s,W=geo.W){
+  let ox=geo.cx-headX*s;
+  ox=Math.min(0,Math.max(W-W*s,ox));
+  const faceX=ox+headX*s,slack=geo.r*0.55;
+  if(Math.abs(faceX-geo.cx)>slack)ox+=geo.cx+(faceX>geo.cx?slack:-slack)-faceX;
+  return {ox,oy:geo.headTop-headY*s,cx:geo.cx};
+}
+
+// The disc follows the face so the portrait stays balanced. When the speaker is
+// framed hard to one side it may bleed a little past the frame edge, which is
+// what keeps the face off the disc's rim; it never leaves the frame entirely.
+export function portraitCentre(geo,faceX,W=geo.W,bleed=.055){
+  return Math.min(Math.max(faceX,geo.r+36),W-geo.r+Math.round(W*bleed));
+}
+
 // The head is what the disc contains. `neckY` is where the head ends: above it
 // the portrait is clipped to the circle, below it the body is drawn free, so
 // the shoulders and chest come out of the disc instead of being cut by it.
