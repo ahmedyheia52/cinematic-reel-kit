@@ -76,6 +76,11 @@ def check(project, tiers=None):
     """Every rule that can be judged from the compiled project. Returns violations."""
     bad = []
     scenes = project.get("scenes", [])
+    # A render reports the band it actually used; prefer it over the stored one.
+    rendered = {}
+    for entry in tiers or []:
+        if isinstance(entry, dict) and entry.get("i"):
+            rendered[int(entry["i"])] = entry
 
     for i, scene in enumerate(scenes):
         lines = scene.get("lines") or []
@@ -107,12 +112,18 @@ def check(project, tiers=None):
             bad.append(_v("max_two_lines", i + 1,
                           f"{worst} normal lines on screen at once, limit is {MAX_LEAD_LINES}"))
 
-        # R4: every pulse stays long enough to read.
+        # R4: every pulse stays long enough to read. A pulse is the group of one
+        # or two lines that appear together, not an individual line.
+        pulses = {}
         for line in lines:
-            t0, t1 = line_window(line, start, end)
+            pulses.setdefault(line.get("group", 0), []).append(line)
+        for _, group_lines in sorted(pulses.items()):
+            t0 = min(line_window(l, start, end)[0] for l in group_lines)
+            t1 = max(line_window(l, start, end)[1] for l in group_lines)
             if t1 - t0 < MIN_DWELL:
+                text = " ".join(str(l.get("t", "")) for l in group_lines)[:24]
                 bad.append(_v("pulse_dwell", i + 1,
-                              f"pulse '{str(line.get('t',''))[:24]}' lasts {t1-t0:.2f}s, floor is {MIN_DWELL}s"))
+                              f"pulse '{text}' lasts {t1-t0:.2f}s, floor is {MIN_DWELL}s"))
 
         # R5: an emphasis carries the word, the voice energy and the reason.
         for line in lines:
@@ -134,13 +145,22 @@ def check(project, tiers=None):
                               f"display tier role {line.get('role')!r} is not a display role"))
 
         # R7: the caption block stays inside the band and off the card.
-        zone = scene.get("captionZone") or {}
+        info = rendered.get(i + 1) or {}
+        zone = info.get("captionZone") or scene.get("captionZone") or {}
         if zone:
             top = float(zone.get("y", 0))
             bottom = top + float(zone.get("h", 0))
             if top < 0 or bottom > 1920:
                 bad.append(_v("block_in_band", i + 1, f"band {top:.0f}-{bottom:.0f} leaves the frame"))
-            card = (project.get("auto") or {}).get("card")
+            # Only a scene that actually carries a card has a card to avoid; the
+            # project's card area is where cards may be placed, not a card.
+            # The band is judged where it is decided: the render reports the band it
+            # actually used. The stored zone is pre-trim, so the card test needs it.
+            cb = info.get("cardBounds")
+            rendered_zone = bool(info.get("captionZone"))
+            card = [0, float(cb.get("y", 0)), 0, float(cb.get("h", 0))] if cb else None
+            if card is None and rendered_zone:
+                card = (project.get("auto") or {}).get("card")
             if card and zone:
                 cy = float(card[1])
                 if bottom > cy and top < cy + float(card[3]):

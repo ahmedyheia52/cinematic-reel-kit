@@ -231,6 +231,10 @@ def captions(rows,a,b,beat,pauses=(),scene_end=None):
     from typography import caption_lines
     return caption_lines(rows,a,b,beat,encode,pauses,scene_end)
 def compile_plan(p,j,rows,plan,footage):
+    # The voice measurements behind the emphasis rule; absent, the compiler records
+    # zero energy and the caption-rule check says so.
+    import typography as _typo
+    _typo.load_prosody(p)
     A=j['auto'];F=A['fps'];end=A['speech']/F
     if len(A['segs'])!=1 or A['segs'][0]!=[0,A['speech'],0] or abs(A['speech']-A['frames'])>2:
         die('V3 autonomous mode preserves full speech. Reinitialize project with no --keep cuts (old manually edited projects still render).')

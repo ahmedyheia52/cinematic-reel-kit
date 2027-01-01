@@ -333,6 +333,11 @@ SC.forEach((s,i)=>{
  s._index=i;s._e=SC[i+1]?SC[i+1]._t:TOTAL/F;
  if(adaptive(s)&&hasCard(s))s._card=cardGeometry(s,CB,TOP0,BOT0);
  s._l=layout(s);
+ // The caption band never crosses the card: the block has to sit above it, so the
+ // band is trimmed to the card's own top edge here, once, for every project.
+ if(s._card&&s._l.zone){const ct=s._card.rect&&s._card.rect.y;
+  if(ct){const z=s._l.zone,bottom=Math.min(z.y+z.h,ct-8),h=Math.max(180,bottom-z.y);
+   s._l.zone={...z,y:Math.min(z.y,bottom-h),h}}}
 });
 SC.forEach((s,i)=>{
  const prev=SC[i-1];

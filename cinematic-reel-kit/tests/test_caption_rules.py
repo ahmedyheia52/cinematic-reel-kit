@@ -89,8 +89,15 @@ class RuleTests(unittest.TestCase):
 
     def test_block_in_band_flags_band_over_card(self):
         p = clean_project()
-        p["scenes"][0]["captionZone"] = {"x": 84, "y": 900, "w": 912, "h": 400}
-        self.assertIn("block_in_band", rules(p))
+        p["scenes"][0]["cardScale"] = 0.63
+        tiers = [{"i": 1, "captionZone": {"x": 84, "y": 900, "w": 912, "h": 400}}]
+        self.assertIn("block_in_band", rules(p, tiers))
+
+    def test_block_in_band_accepts_a_band_above_the_card(self):
+        p = clean_project()
+        p["scenes"][0]["cardScale"] = 0.63
+        tiers = [{"i": 1, "captionZone": {"x": 84, "y": 1500, "w": 912, "h": 300}}]
+        self.assertNotIn("block_in_band", rules(p, tiers))
 
     def test_logo_placement_flags_wrong_corner(self):
         p = clean_project()
